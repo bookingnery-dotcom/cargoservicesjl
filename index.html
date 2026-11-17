@@ -2583,6 +2583,7 @@ function getZoomCiudadesFallback(){
     {codciudad:187,nombre_ciudad:'CORO CENTRO',nombre_estado:'FALCON'},
     {codciudad:188,nombre_ciudad:'TUCACAS',nombre_estado:'FALCON'},
     {codciudad:189,nombre_ciudad:'TACARIGUA',nombre_estado:'FALCON'},
+    {codciudad:4247,nombre_ciudad:'MENE DE MAUROA',nombre_estado:'FALCON'},
     // GUARICO
     {codciudad:2,nombre_ciudad:'CALABOZO',nombre_estado:'GUARICO'},
     {codciudad:39,nombre_ciudad:'SAN JUAN DE LOS MORROS',nombre_estado:'GUARICO'},
@@ -2761,10 +2762,25 @@ function zoomNomOfi(o){ return String(o.nombre||o.nombre_oficina||o.nombre_sucur
 
 async function getZoomSucursales(token, ciudadId){
   try{
-    const [respTodas, respSuc] = await Promise.all([
+    const extraer = r => Array.isArray(r) ? r
+      : Array.isArray(r&&r.entidadRespuesta) ? r.entidadRespuesta
+      : Array.isArray(r&&r.data) ? r.data : [];
+    let [respTodas, respSuc] = await Promise.all([
       zoomFetch('todasOficinas', {codciudad: ciudadId, codservicio: 3}, token),
       zoomFetch('sucursales', {token, codciudad:ciudadId, ciudad:ciudadId, paisDestino:'VE'}, token)
     ]);
+    // Si las direcciones no llegaron, el token guardado probablemente venció: renovarlo y reintentar una vez
+    if(!extraer(respSuc).length){
+      try{
+        console.log('ZOOM: sin direcciones, renovando token y reintentando...');
+        sessionStorage.removeItem('zoomToken'); sessionStorage.removeItem('zoomTokenTime');
+        const nuevo = await getZoomToken();
+        if(nuevo){
+          zoomToken = nuevo; token = nuevo;
+          respSuc = await zoomFetch('sucursales', {token:nuevo, codciudad:ciudadId, ciudad:ciudadId, paisDestino:'VE'}, nuevo);
+        }
+      }catch(e){ console.log('Reintento sucursales falló:', e.message); }
+    }
 
     const todas = Array.isArray(respTodas) ? respTodas
       : Array.isArray(respTodas.entidadRespuesta) ? respTodas.entidadRespuesta
