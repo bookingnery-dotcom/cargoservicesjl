@@ -2774,6 +2774,8 @@ async function getZoomSucursales(token, ciudadId){
       : Array.isArray(respSuc.entidadRespuesta) ? respSuc.entidadRespuesta
       : Array.isArray(respSuc.data) ? respSuc.data : [];
 
+    console.log('DIAG todasOficinas['+ciudadId+'] n='+todas.length+' ej:', JSON.stringify(todas[0]));
+    console.log('DIAG getSucursales['+ciudadId+'] n='+conDir.length+' ej:', JSON.stringify(conDir[0]), ' RAW:', JSON.stringify(respSuc).substring(0,500));
     const dirPorNombre = {}, dirPorCod = {};
     conDir.forEach(o => {
       const nom = zoomNomOfi(o), cod = zoomCodOfi(o), d = zoomDirDe(o);
