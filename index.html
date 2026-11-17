@@ -7,6 +7,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
 <script>
@@ -1866,6 +1868,27 @@ function crearZoomDesdeTabla(col, cajaIdx=0){
   abrirZoom();
 }
 
+/* Quitar guía ZOOM de una guía Cargo (solo desvincula; la guía Cargo queda intacta) */
+async function quitarZoomDeGuia(col, cajaIdx){
+  const g = guias.find(x=>x.col===col);
+  if(!g) return;
+  const multi = (parseInt(g.bul)||1) > 1 && g.cajas;
+  const num = multi ? (g.cajas[cajaIdx] && g.cajas[cajaIdx].guiaZoom) : g.guiaZoom;
+  if(!num) return toast('Esta guía no tiene ZOOM',1);
+  if(!confirm('¿Quitar la guía ZOOM '+num+' de la guía Cargo '+(g.col||'')+'?\n\nLa guía Cargo NO se borra.\nIMPORTANTE: esto NO la elimina del master de Global; debe eliminarse allá en miZOOM (Eliminación de Envíos).')) return;
+  if(multi){
+    const cajas = g.cajas.map(c=>c?{...c}:c);
+    delete cajas[cajaIdx].guiaZoom;
+    await updateGuiaFS(col, {cajas});
+    g.cajas = cajas;
+  } else {
+    await updateGuiaFS(col, {guiaZoom: firebase.firestore.FieldValue.delete()});
+    delete g.guiaZoom;
+  }
+  toast('✅ Guía ZOOM '+num+' desvinculada');
+  if(typeof renderReg==='function') renderReg();
+}
+
 async function descargarPDFZoomDirecto(col, cajaIdx){
   const g = guias.find(x=>x.col===col);
   if(!g) return toast('Sin número ZOOM',1);
@@ -2343,6 +2366,20 @@ async function getZoomToken(){
   throw new Error('No se pudo conectar con ZOOM después de 3 intentos. Intenta de nuevo.');
 }
 
+/* Reintenta hasta 3 veces una consulta a ZOOM antes de darla por fallida */
+async function zoomFetchReintento(ep, params, token){
+  let ultimo;
+  for(let i=0;i<3;i++){
+    try{
+      const r = await zoomFetch(ep, params, token);
+      if(r && !r.error && r._raw===undefined) return r;
+      ultimo = new Error((r&&r.error)||'respuesta vacía');
+    }catch(e){ ultimo = e; }
+    await new Promise(res=>setTimeout(res, 600*(i+1)));
+  }
+  throw ultimo;
+}
+
 async function getZoomCiudades(token){
   // Códigos reales de estados según getEstados de ZOOM
   const estados = [
@@ -2360,10 +2397,11 @@ async function getZoomCiudades(token){
     {codestado:15,nombre:'YARACUY'},{codestado:16,nombre:'ZULIA'}
   ];
 
+  const estadosFallidos = [];
   try{
     // Cargar ciudades con oficinas de todos los estados en paralelo
     const resultados = await Promise.all(
-      estados.map(e => zoomFetch('ciudadesOfi', {codestado: e.codestado}, token)
+      estados.map(e => zoomFetchReintento('ciudadesOfi', {codestado: e.codestado}, token)
         .then(data=>{
           const lista = Array.isArray(data) ? data
             : Array.isArray(data.entidadRespuesta) ? data.entidadRespuesta
@@ -2371,10 +2409,18 @@ async function getZoomCiudades(token){
           // Agregar nombre_estado a cada ciudad
           return lista.map(c=>({...c, nombre_estado: e.nombre}));
         })
-        .catch(()=>[])
+        .catch(()=>{ console.warn('ZOOM: no cargó el estado', e.nombre); estadosFallidos.push(e.nombre); return []; })
       )
     );
     const ciudades = resultados.flat();
+    // Unir con la lista de respaldo para que nunca falte ninguna ciudad
+    if(ciudades.length > 0){
+      const nombresApi = new Set(ciudades.map(c=>(c.nombre_ciudad||c.nombre||'').toUpperCase().trim()+'|'+(c.nombre_estado||'')));
+      getZoomCiudadesFallback().forEach(c=>{
+        if(!nombresApi.has((c.nombre_ciudad||'').toUpperCase().trim()+'|'+(c.nombre_estado||''))) ciudades.push(c);
+      });
+    }
+    if(estadosFallidos.length && typeof toast==='function') toast('⚠️ Algunos estados no cargaron de ZOOM ('+estadosFallidos.join(', ')+'); se usa lista de respaldo',1);
     console.log(`getCiudadesOfi: ${ciudades.length} ciudades con oficinas. Ejemplo:`, JSON.stringify(ciudades[0]));
     if(ciudades.length > 0){
       return ciudades.sort((a,b)=>(a.nombre_ciudad||a.nombre||'').localeCompare(b.nombre_ciudad||b.nombre||''));
@@ -2700,6 +2746,19 @@ function getZoomCiudadesFallback(){
   ];
 }
 
+/* Busca la dirección de una oficina ZOOM en cualquier campo que parezca dirección */
+function zoomDirDe(o){
+  if(!o) return '';
+  const pref=['direccion','address','direccion_oficina','direccion_sucursal','direccionOficina','dir','ubicacion','domicilio','localidad'];
+  for(const k of pref){ if(typeof o[k]==='string' && o[k].trim()) return o[k].trim(); }
+  for(const k of Object.keys(o)){
+    if(/dir|address|ubic|domic|calle|avenida|localidad/i.test(k) && typeof o[k]==='string' && o[k].trim()) return o[k].trim();
+  }
+  return '';
+}
+function zoomCodOfi(o){ return String(o.codoficina||o.codsucursal||o.cod_sucursal||o.codigo||o.id||'').trim(); }
+function zoomNomOfi(o){ return String(o.nombre||o.nombre_oficina||o.nombre_sucursal||o.nombreSucursal||'').toUpperCase().trim(); }
+
 async function getZoomSucursales(token, ciudadId){
   try{
     const [respTodas, respSuc] = await Promise.all([
@@ -2715,25 +2774,38 @@ async function getZoomSucursales(token, ciudadId){
       : Array.isArray(respSuc.entidadRespuesta) ? respSuc.entidadRespuesta
       : Array.isArray(respSuc.data) ? respSuc.data : [];
 
-    const dirPorNombre = {};
+    const dirPorNombre = {}, dirPorCod = {};
     conDir.forEach(o => {
-      const nom = (o.nombre||o.nombre_sucursal||'').toUpperCase().trim();
-      if(nom) dirPorNombre[nom] = o.direccion||o.address||'';
+      const nom = zoomNomOfi(o), cod = zoomCodOfi(o), d = zoomDirDe(o);
+      if(nom && d) dirPorNombre[nom] = d;
+      if(cod && d) dirPorCod[cod] = d;
     });
 
-    const todasConDir = todas.map(o => {
-      const nom = (o.nombre||'').toUpperCase().trim();
-      return {...o, direccion: o.direccion || dirPorNombre[nom] || ''};
-    });
+    // Coincidencia por código, por nombre exacto o por nombre parcial
+    const buscarDir = (o) => {
+      const propia = zoomDirDe(o);
+      if(propia) return propia;
+      const cod = zoomCodOfi(o), nom = zoomNomOfi(o);
+      if(cod && dirPorCod[cod]) return dirPorCod[cod];
+      if(nom && dirPorNombre[nom]) return dirPorNombre[nom];
+      if(nom){
+        const k = Object.keys(dirPorNombre).find(n=>n.includes(nom)||nom.includes(n));
+        if(k) return dirPorNombre[k];
+      }
+      return '';
+    };
 
-    const nombresEnTodas = new Set(todas.map(o=>(o.nombre||'').toUpperCase().trim()));
+    const todasConDir = todas.map(o => ({...o, direccion: buscarDir(o)}));
+
+    const nombresEnTodas = new Set(todas.map(zoomNomOfi));
+    const codsEnTodas = new Set(todas.map(zoomCodOfi).filter(Boolean));
     conDir.forEach(o => {
-      const nom = (o.nombre||o.nombre_sucursal||'').toUpperCase().trim();
-      if(nom && !nombresEnTodas.has(nom)){
+      const nom = zoomNomOfi(o), cod = zoomCodOfi(o);
+      if(nom && !nombresEnTodas.has(nom) && !(cod && codsEnTodas.has(cod))){
         todasConDir.push({
-          codoficina: o.codoficina||o.codsucursal||o.cod_sucursal||'',
-          nombre: o.nombre||o.nombre_sucursal||'',
-          direccion: o.direccion||o.address||''
+          codoficina: cod,
+          nombre: o.nombre||o.nombre_oficina||o.nombre_sucursal||'',
+          direccion: zoomDirDe(o)
         });
       }
     });
@@ -2856,7 +2928,7 @@ async function abrirZoom(){
         suc.forEach(s=>{
           const id = s.codoficina||s.codsucursal||s.cod_sucursal||s.codigo||s.id||'';
           const nom = s.nombre_oficina||s.nombre_sucursal||s.nombreSucursal||s.nombre||s.name||String(id);
-          const dir = s.direccion||s.address||s.localidad||'';
+          const dir = (zoomDirDe(s)||'').replace(/"/g,'&quot;');
           console.log(`SUC: id="${id}" nom="${nom}" keys:`, Object.keys(s).join(','));
           selSuc.innerHTML+=`<option value="${id}" data-dir="${dir}" data-nom="${nom}">${nom}</option>`;
         });
@@ -3086,16 +3158,79 @@ async function imprimirEtiquetaZoom(){
   }catch(e){ toast('Error etiqueta: '+e.message,1); }
 }
 
+/* Obtiene los bytes del PDF de etiqueta ZOOM de una guía */
+async function zoomEtiquetaBytes(num){
+  const data = await zoomFetch('etiqueta', {codguia: [String(num)], termicaPdf:'1', terminos:'1'}, null);
+  let b64 = data.entidadRespuesta?.guiaPDF || data.entidadRespuesta?.pdf || data.guiaPDF || data.pdf ||
+            (typeof data.entidadRespuesta === 'string' ? data.entidadRespuesta : null);
+  if(!b64 || b64.length < 100) throw new Error('ZOOM no devolvió PDF para '+num);
+  b64 = b64.trim(); if(b64.includes(',')) b64 = b64.split(',')[1];
+  const bin = atob(b64.replace(/\s+/g,''));
+  const u8 = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+  return u8;
+}
+
+/* Agrega al jsPDF (100x150 mm) la etiqueta ZOOM completa: recuadro de la guía + términos y condiciones */
+async function zoomAgregarPagina(doc, bytes, nueva){
+  if(!window.pdfjsLib || !window.jspdf) throw new Error('Librerías PDF no cargadas');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({data: bytes.slice()}).promise;
+  const page = await pdf.getPage(1);
+  const SC = 4;
+  const vp = page.getViewport({scale: SC});
+  const full = document.createElement('canvas');
+  full.width = vp.width; full.height = vp.height;
+  await page.render({canvasContext: full.getContext('2d'), viewport: vp}).promise;
+  // Zona en puntos (página 792x612): x 36–339, y 36–572 (recuadro + términos y condiciones)
+  const cx=36*SC, cy=36*SC, cw=303*SC, ch=536*SC;
+  const c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,cw,ch);
+  ctx.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
+  if(nueva) doc.addPage([100,150],'portrait');
+  const h = 144, w = h*cw/ch;            // margen 3 mm, centrado
+  doc.addImage(c.toDataURL('image/png'), 'PNG', (100-w)/2, 3, w, h);
+}
+
+function zoomNuevoDoc(){
+  const { jsPDF } = window.jspdf;
+  return new jsPDF({orientation:'portrait', unit:'mm', format:[100,150]});
+}
+
+/* Una guía → PDF 100x150 mm */
+async function convertirZoom100x150(bytes){
+  const doc = zoomNuevoDoc();
+  await zoomAgregarPagina(doc, bytes, false);
+  return doc.output('blob');
+}
+
+/* Varias guías (cajas) → un solo PDF 100x150 mm, una página por guía */
 async function descargarTodasGuiasZoom(){
   if(!ag) return;
   const cajasConZoom = ag.cajas ? ag.cajas.filter(c=>c&&c.guiaZoom) : [];
   if(!cajasConZoom.length) return toast('No hay guías ZOOM para descargar',1);
-
-  // Construir URL con múltiples codguia[] igual que miZOOM
-  const params = cajasConZoom.map(c=>`codguia[]=${c.guiaZoom}`).join('&');
-  const url = `https://appenvios.zoom.red/guiaelectronica/imprimirGuia?${params}`;
-  window.open(url, '_blank');
-  toast(`✅ Abriendo PDF con ${cajasConZoom.length} guías ZOOM...`);
+  toast(`🔄 Preparando ${cajasConZoom.length} guías ZOOM en 100x150...`);
+  try{
+    const doc = zoomNuevoDoc();
+    let n = 0;
+    for(const c of cajasConZoom){
+      const bytes = await zoomEtiquetaBytes(c.guiaZoom);
+      await zoomAgregarPagina(doc, bytes, n>0);
+      n++;
+    }
+    const blob = doc.output('blob');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `GuiasZOOM_${ag.col||'cargo'}_100x150.pdf`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast(`✅ PDF con ${n} guías ZOOM descargado`);
+  }catch(e){
+    console.error(e);
+    toast('Error: '+e.message,1);
+  }
 }
 
 async function descargarPDFZoom(){
@@ -3129,7 +3264,9 @@ async function descargarPDFZoom(){
         const byteChars = atob(b64);
         const byteNums = new Uint8Array(byteChars.length);
         for(let i=0;i<byteChars.length;i++) byteNums[i]=byteChars.charCodeAt(i);
-        const blob = new Blob([byteNums], {type:'application/pdf'});
+        let blob = new Blob([byteNums], {type:'application/pdf'});
+        try{ blob = await convertirZoom100x150(byteNums); }
+        catch(convErr){ console.warn('Conversión 100x150 falló, se descarga original:', convErr); toast('⚠️ No se pudo convertir a 100x150, se descarga el original',1); }
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -3351,6 +3488,7 @@ function renderReg(){
                 if(c && c.guiaZoom){
                   return c.guiaZoom
                     ? `<div onclick="descargarPDFZoomDirecto('${g.col}',${i});closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#E3F2FD'" onmouseout="this.style.background='#fff'">✈️ PDF ZOOM Caja ${i+1} (${c.guiaZoom})</div>
+<div onclick="quitarZoomDeGuia('${g.col}',${i});closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;color:var(--red);display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--red2)'" onmouseout="this.style.background='#fff'">❌ Quitar ZOOM Caja ${i+1}</div>
 `
                     : `<div onclick="crearZoomDesdeTabla('${g.col}',${i});closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#E3F2FD'" onmouseout="this.style.background='#fff'">✈️ Crear ZOOM Caja ${i+1}</div>`;
                 }
@@ -3360,6 +3498,7 @@ function renderReg(){
             // Caja única
             return g.guiaZoom
               ? `<div onclick="descargarPDFZoomDirecto('${g.col}');closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#E3F2FD'" onmouseout="this.style.background='#fff'">✈️ Descargar Guía ZOOM PDF</div>
+<div onclick="quitarZoomDeGuia('${g.col}');closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;color:var(--red);display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--red2)'" onmouseout="this.style.background='#fff'">❌ Quitar ZOOM</div>
 `
               : `<div onclick="crearZoomDesdeTabla('${g.col}');closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='#E3F2FD'" onmouseout="this.style.background='#fff'">✈️ Crear Guía ZOOM</div>`;
           })()}
