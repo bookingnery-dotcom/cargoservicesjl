@@ -574,6 +574,7 @@ tbody tr:hover{background:#FAFCFF;}
             <div class="fi ni"><label>N° de cajas</label><div class="fi-w"><input id="gBul" type="number" value="1" min="1"></div></div>
             <div class="fi ni"><label>Forma de pago</label><div class="fi-w"><select id="gPago"><option>Contado</option><option>Crédito</option><option>Contra entrega</option></select></div></div>
             <div class="fi ni s2"><label>Descripción del contenido</label><div class="fi-w"><select id="gDescSel" onchange="gDescCambio()"><option>KILO VARIADO</option><option>ELECTRÓNICOS</option><option>DOCUMENTOS</option><option>CELULARES</option><option>COMERCIAL</option><option value="__otro">OTRO (escribir)…</option></select><input id="gDesc" type="text" value="KILO VARIADO" placeholder="¿Qué contiene el paquete?" style="display:none;margin-top:6px;"></div></div>
+            <div class="fi ni s2"><label>Destino</label><div class="fi-w" style="display:flex;align-items:center;gap:8px;min-height:44px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;margin:0;"><input type="checkbox" id="gColombia" onchange="updCorr()" style="width:18px;height:18px;"> 🇨🇴 Envío a Colombia</label></div></div>
             <div class="fi ni s2"><label>Tipo de envío (manifiesto Global)</label><div class="fi-w"><select id="gTipo"><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
             <div class="fi ni s4" style="display:flex;flex-direction:column;">
               <label>Medidas del paquete (cm)</label>
@@ -1016,6 +1017,7 @@ tbody tr:hover{background:#FAFCFF;}
         <div class="fi ni"><label>Largo (cm)</label><div class="fi-w"><input type="text" id="eLargo"></div></div>
         <div class="fi ni"><label>Ancho (cm)</label><div class="fi-w"><input type="text" id="eAncho"></div></div>
         <div class="fi ni" style="grid-column:span 2;"><label>Descripción del contenido</label><div class="fi-w"><input type="text" id="eDesc" list="eDescLista"><datalist id="eDescLista"><option value="KILO VARIADO"><option value="ELECTRÓNICOS"><option value="DOCUMENTOS"><option value="CELULARES"><option value="COMERCIAL"></datalist></div></div>
+        <div class="fi ni" style="grid-column:span 3;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;"><input type="checkbox" id="eColombia" style="width:18px;height:18px;"> 🇨🇴 Envío a Colombia <small style="font-weight:500;color:var(--t2);">(solo marca el país; el código de una guía ya creada no cambia)</small></label></div>
         <div class="fi ni"><label>Tipo de envío</label><div class="fi-w"><select id="eTipo"><option value="">— sin definir —</option><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
         <div class="fi ni" style="grid-column:span 3;"><label>Observaciones</label><div class="fi-w"><input type="text" id="eObs"></div></div>
       </div>
@@ -1049,6 +1051,7 @@ tbody tr:hover{background:#FAFCFF;}
           <option value="En tránsito" selected>🚚 En tránsito Lima → Venezuela</option>
           <option value="En aduana">📋 En proceso de aduana</option>
           <option value="Liberado de aduana">✅ Liberado de aduana</option>
+          <option value="En espera de enlace">🔗 En espera de enlace a empresa local (Colombia)</option>
           <option value="En reparto">🛵 En reparto local</option>
           <option value="Entregado">✅ Entregado</option>
           <option value="Con incidencia">⚠️ Con incidencia</option>
@@ -1084,6 +1087,9 @@ tbody tr:hover{background:#FAFCFF;}
           <option value="Recogido">📦 Recogido</option>
           <option value="En almacén">🏬 En almacén</option>
           <option value="En tránsito" selected>🚚 En tránsito</option>
+          <option value="En aduana">📋 En proceso de aduana</option>
+          <option value="Liberado de aduana">✅ Liberado de aduana</option>
+          <option value="En espera de enlace">🔗 En espera de enlace a empresa local (Colombia)</option>
           <option value="En reparto">🛵 En reparto local</option>
           <option value="Entregado">✅ Entregado</option>
           <option value="Con incidencia">⚠️ Con incidencia</option>
@@ -1320,7 +1326,7 @@ function verManifiesto(mId){
   currentManifiesto=m;
   document.getElementById('mDetTitle').textContent=`${m.id} — ${m.nombre}`;
   document.getElementById('mDetSub').textContent=`${m.totalGuias} guías · ${m.totalPiezas} piezas · ${m.fecha} · Creado por ${m.creadoPor}`;
-  const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv'};
+  const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv','En espera de enlace':'bam'};
   const guiasDet=m.guias||[];
   document.getElementById('mDetBody').innerHTML=guiasDet.map((g,i)=>`
     <tr>
@@ -1708,8 +1714,9 @@ function goP(id,el){
 /* ─── CORRELATIVOS ─── */
 function updCorr(){
   const n=nxt();
-  document.getElementById('pCOL').textContent=fc('COL',n);
-  document.getElementById('pCJL').textContent=fc('CJL',n);
+  const gc=document.getElementById('gColombia'), sfx=(gc&&gc.checked)?'-C':'';   // -C = envío a Colombia
+  document.getElementById('pCOL').textContent=fc('COL',n)+sfx;
+  document.getElementById('pCJL').textContent=fc('CJL',n)+sfx;
   const ci=document.getElementById('ceNum');if(ci)ci.value=n;
 }
 function toggleCE(){
@@ -1734,7 +1741,8 @@ function v(id){return document.getElementById(id)?document.getElementById(id).va
 function generarGuia(){
   if(!v('gRN')||!v('gRC')||!v('gDN')||!v('gDT')||!v('gDC')||!v('gDDir'))
     return sal('gAlert','Completa los campos obligatorios (*)');
-  const n=nxt(),col=fc('COL',n),cjl=fc('CJL',n);
+  const gcEl=document.getElementById('gColombia'), sfx=(gcEl&&gcEl.checked)?'-C':'';   // las guías de Colombia llevan -C al final
+  const n=nxt(),col=fc('COL',n)+sfx,cjl=fc('CJL',n)+sfx;
   const now=new Date();
   const alto=v('gAlto'),largo=v('gLargo'),ancho=v('gAncho');
   const dims=(alto&&largo&&ancho)?`${alto}×${largo}×${ancho} cm`:'—';
@@ -1750,6 +1758,7 @@ function generarGuia(){
     alto,largo,ancho,dims,
     desc:v('gDesc'),
     tipoEnvio:document.getElementById('gTipo').value,
+    pais:(document.getElementById('gColombia')&&document.getElementById('gColombia').checked)?'CO':'VE',
     pago:document.getElementById('gPago').value,
     obs:v('gObs'),usr:cu.nombre,
     userKey:cu.user,
@@ -1785,6 +1794,8 @@ function resetG(){
   document.getElementById('gBul').value='1';
   const gds=document.getElementById('gDescSel'); if(gds){ gds.value='KILO VARIADO'; gDescCambio(); }
   const gt=document.getElementById('gTipo');if(gt)gt.value='VARIADO';
+  const gcol=document.getElementById('gColombia');if(gcol)gcol.checked=false;
+  updCorr();
   document.getElementById('gAlert').classList.remove('show');
   items=[];renderItems();
 }
@@ -3780,6 +3791,7 @@ function abrirEditar(col){
   document.getElementById('eAncho').value=g.ancho||'';
   document.getElementById('eDesc').value=g.desc||'';
   document.getElementById('eTipo').value=g.tipoEnvio||'';
+  document.getElementById('eColombia').checked=(g.pais==='CO');
   document.getElementById('eObs').value=g.obs||'';
   document.getElementById('editAlert').className='al';
   document.getElementById('ovEditar').classList.add('show');
@@ -3813,6 +3825,7 @@ async function guardarEdicion(){
     alto, largo, ancho, dims,
     desc:document.getElementById('eDesc').value.trim(),
     tipoEnvio:document.getElementById('eTipo').value,
+    pais:document.getElementById('eColombia').checked?'CO':'VE',
     obs:document.getElementById('eObs').value.trim(),
   };
   try{
@@ -3836,7 +3849,7 @@ function renderReg(){
   const data=q?guias.filter(g=>[g.col,g.cjl,g.rN,g.dN,g.rC,g.dC,g.srv].some(x=>x&&x.toLowerCase().includes(q))):guias;
   const tb=document.getElementById('rTbody');
   if(!data.length){tb.innerHTML=`<tr><td colspan="12"><div class="te"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"/></svg><p>Sin resultados</p></div></td></tr>`;return;}
-  const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv'};
+  const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv','En espera de enlace':'bam'};
   tb.innerHTML=[...data].reverse().map((g,i)=>`
     <tr style="cursor:pointer;${seleccionadas.has(g.col)?'background:var(--blue3);':''}" onclick="verG('${g.col}')">
       <td onclick="event.stopPropagation()">
@@ -4280,7 +4293,7 @@ function verificarEstadosAutomaticos(){
     if(g.estado==='Ingresado Tienda Los Olivos'||g.estado==='Ingresado Tienda Chorrillos'){
       const viernes = proximoViernes(g.fecha||'');
       if(ahora >= viernes){
-        const hist = [...(g.historial||[]),{estado:'En tránsito',transportista:'ZOOM',nota:'Salida automática Lima → Venezuela',ts:viernes.toISOString()}];
+        const hist = [...(g.historial||[]),{estado:'En tránsito',transportista:'ZOOM',nota:(g.pais==='CO'?'Salida automática Lima → Colombia':'Salida automática Lima → Venezuela'),ts:viernes.toISOString()}];
         updateGuiaFS(g.col,{estado:'En tránsito',historial:hist});
         g.estado='En tránsito';
         g.historial=hist;
