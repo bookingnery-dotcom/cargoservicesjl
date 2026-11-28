@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
 <script>
@@ -573,7 +574,8 @@ tbody tr:hover{background:#FAFCFF;}
             <div class="fi ni"><label>N° de cajas</label><div class="fi-w"><input id="gBul" type="number" value="1" min="1"></div></div>
             <div class="fi ni"><label>Forma de pago</label><div class="fi-w"><select id="gPago"><option>Contado</option><option>Crédito</option><option>Contra entrega</option></select></div></div>
             <div class="fi ni s2"><label>Descripción del contenido</label><div class="fi-w"><input id="gDesc" type="text" placeholder="¿Qué contiene el paquete?"></div></div>
-            <div class="fi ni s2" style="display:flex;flex-direction:column;">
+            <div class="fi ni s2"><label>Tipo de envío (manifiesto Global)</label><div class="fi-w"><select id="gTipo"><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
+            <div class="fi ni s4" style="display:flex;flex-direction:column;">
               <label>Medidas del paquete (cm)</label>
               <div style="display:flex;gap:8px;align-items:center;">
                 <input id="gAlto" type="number" placeholder="Alto" step="0.1" min="0" style="flex:1;padding:11px 10px;border:1.5px solid var(--border);border-radius:var(--r3);font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;color:var(--t1);background:#fff;outline:none;">
@@ -606,6 +608,7 @@ tbody tr:hover{background:#FAFCFF;}
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
             <input type="text" id="sq" placeholder="Buscar guía, cliente, ciudad..." oninput="renderReg()">
           </div>
+          <button class="btn sm" style="background:var(--amber);color:var(--navy);font-weight:800;" onclick="abrirManifiestoGlobal()">📊 Manifiesto Global</button>
           <button class="btn bs sm" onclick="exportExcel()">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
             Exportar Excel Pro
@@ -856,6 +859,40 @@ tbody tr:hover{background:#FAFCFF;}
 
 <!-- MODAL ZOOM -->
 
+<div class="ov" id="ovManG">
+  <div class="modal" style="max-width:1100px;width:96%;">
+    <div class="mh" style="background:linear-gradient(135deg,#F9A825,#FBC02D);">
+      <h4 style="color:var(--navy);">📊 Manifiesto semanal para Global</h4>
+      <button class="mcl" onclick="closeOv('ovManG')"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+    </div>
+    <div class="mb">
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
+        <div><label style="font-size:11px;font-weight:700;display:block;">Tienda</label>
+          <select id="mgTienda" onchange="mgCargarLista()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;"><option value="COL">Los Olivos (COL)</option><option value="CJL">Chorrillos (CJL)</option></select></div>
+        <div><label style="font-size:11px;font-weight:700;display:block;">Fecha del manifiesto (salida)</label>
+          <input type="date" id="mgFecha" onchange="mgCargarLista()" style="padding:6px;border:1.5px solid var(--border);border-radius:8px;"></div>
+        <div><label style="font-size:11px;font-weight:700;display:block;">Costo por kilo (S/)</label>
+          <input type="number" id="mgCosto" step="0.01" min="0" style="width:90px;padding:6px;border:1.5px solid var(--border);border-radius:8px;"></div>
+        <div><label style="font-size:11px;font-weight:700;display:block;">Tipo de envío para todas</label>
+          <select id="mgTipoTodas" onchange="mgTipoATodas()" style="padding:7px;border:1.5px solid var(--border);border-radius:8px;"><option value="">—</option><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div>
+        <button class="btn bg sm" onclick="mgMarcarTodas(true)">Marcar todas</button>
+        <button class="btn bg sm" onclick="mgMarcarTodas(false)">Desmarcar</button>
+      </div>
+      <div style="max-height:52vh;overflow:auto;border:1.5px solid var(--border);border-radius:10px;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead style="position:sticky;top:0;background:var(--blue3);"><tr>
+            <th style="padding:8px;"></th><th style="padding:8px;text-align:left;">Guía</th><th style="padding:8px;text-align:left;">Emisión</th><th style="padding:8px;text-align:left;">Consignatario</th><th style="padding:8px;text-align:left;">Destino</th><th style="padding:8px;text-align:left;">Oficina ZOOM</th><th style="padding:8px;text-align:left;">Tipo envío</th><th style="padding:8px;">Cajas</th><th style="padding:8px;text-align:left;">Revisión</th></tr></thead>
+          <tbody id="mgBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap;">
+        <span id="mgCount" style="font-size:13px;font-weight:700;color:var(--navy);"></span>
+        <button class="btn sm" style="background:#2E7D32;color:#fff;font-weight:800;padding:10px 18px;" onclick="exportarManifiestoGlobal()">📥 Descargar Excel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="ovZoom">
   <div class="modal" style="max-width:560px;">
     <div class="mh" style="background:linear-gradient(135deg,#1565C0,#1976D2);">
@@ -977,6 +1014,7 @@ tbody tr:hover{background:#FAFCFF;}
         <div class="fi ni"><label>Largo (cm)</label><div class="fi-w"><input type="text" id="eLargo"></div></div>
         <div class="fi ni"><label>Ancho (cm)</label><div class="fi-w"><input type="text" id="eAncho"></div></div>
         <div class="fi ni" style="grid-column:span 2;"><label>Descripción del contenido</label><div class="fi-w"><input type="text" id="eDesc"></div></div>
+        <div class="fi ni"><label>Tipo de envío</label><div class="fi-w"><select id="eTipo"><option value="">— sin definir —</option><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
         <div class="fi ni" style="grid-column:span 3;"><label>Observaciones</label><div class="fi-w"><input type="text" id="eObs"></div></div>
       </div>
       <div class="al" id="editAlert" style="margin-top:12px;"></div>
@@ -1313,6 +1351,232 @@ function exportManifiestoExcel(){
   toast('Excel exportado ✓');
 }
 
+/* ══════════════════════════════════════════════
+   MANIFIESTO SEMANAL PARA GLOBAL (Excel con el formato oficial)
+   ══════════════════════════════════════════════ */
+const MG_TIPOS = ['VARIADO','ELECTRÓNICO','DOCUMENTO','CELULAR','COMERCIAL'];
+const MG_MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+let _mgFilas = [];   // guías mostradas en el modal
+
+function mgEsCJL(g){ return (g.userKey||'').toLowerCase()==='chorrillos'; }
+function mgNum(x){ const n=parseFloat(String(x==null?'':x).replace(',','.')); return isFinite(n)?n:null; }
+function mgFechaDe(g){
+  const p=(g.fecha||'').split('/');
+  if(p.length<3) return null;
+  const d=new Date(Date.UTC(+p[2],+p[1]-1,+p[0]));
+  return isNaN(d)?null:d;
+}
+function mgViernes(){
+  const h=new Date(); const dia=h.getDay();
+  const dif=(5-dia+7)%7;            // hoy si es viernes
+  const v=new Date(h.getFullYear(),h.getMonth(),h.getDate()+dif);
+  return `${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,'0')}-${String(v.getDate()).padStart(2,'0')}`;
+}
+
+function abrirManifiestoGlobal(){
+  const admin = cu && cu.role==='admin';
+  const tiendaSel = document.getElementById('mgTienda');
+  if(!admin){ tiendaSel.value = (cu.user||'').toLowerCase()==='chorrillos' ? 'CJL' : 'COL'; tiendaSel.disabled = true; }
+  else tiendaSel.disabled = false;
+  document.getElementById('mgFecha').value = mgViernes();
+  let costo='30.5'; try{ costo = localStorage.getItem('mgCostoKg')||'30.5'; }catch(e){}
+  document.getElementById('mgCosto').value = costo;
+  mgCargarLista();
+  document.getElementById('ovManG').classList.add('show');
+}
+
+function mgCargarLista(){
+  const tienda = document.getElementById('mgTienda').value;       // COL | CJL
+  const fechaMan = document.getElementById('mgFecha').value;       // yyyy-mm-dd
+  const tope = fechaMan ? new Date(fechaMan+'T00:00:00Z') : null;
+  const lista = guias.filter(g=> (tienda==='CJL') === mgEsCJL(g) && !g.archivado)
+    .sort((a,b)=>(a.n||0)-(b.n||0));
+  _mgFilas = lista;
+  const tb = document.getElementById('mgBody');
+  if(!lista.length){ tb.innerHTML='<tr><td colspan="9" style="padding:24px;text-align:center;color:var(--t2);">No hay guías pendientes de manifiesto en esta tienda.</td></tr>'; mgActualizarContador(); return; }
+  tb.innerHTML = lista.map((g,i)=>{
+    const f = mgFechaDe(g);
+    const marcada = !tope || !f || f<=tope;
+    const valor = (g.items||[]).reduce((s,it)=>s+(parseFloat(it.valor)||0),0);
+    const tipo = g.tipoEnvio || 'VARIADO';
+    const ofi = (g.oficinaZoom||'').replace(/"/g,'&quot;');
+    const bul = parseInt(g.bul)||1;
+    const avisos=[];
+    if(!ofi) avisos.push('oficina');
+    if(bul===1 && !mgNum(g.peso)) avisos.push('peso');
+    if(bul>1 && !(g.cajas && g.cajas.length>=bul && g.cajas.slice(0,bul).every(c=>c&&mgNum(c.peso)))) avisos.push('peso/medidas por caja');
+    return `<tr style="border-bottom:1px solid var(--border);">
+      <td style="padding:6px;text-align:center;"><input type="checkbox" class="mgChk" data-i="${i}" ${marcada?'checked':''} onchange="mgActualizarContador()"></td>
+      <td style="padding:6px;font-weight:700;white-space:nowrap;">${tienda==='CJL'?g.cjl:g.col}</td>
+      <td style="padding:6px;white-space:nowrap;">${g.fecha||''}</td>
+      <td style="padding:6px;">${g.dN||''}</td>
+      <td style="padding:6px;">${g.dC||''}</td>
+      <td style="padding:6px;"><input class="mgOfi" data-i="${i}" value="${ofi}" placeholder="ZOOM ..." style="width:170px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;"></td>
+      <td style="padding:6px;"><select class="mgTipo" data-i="${i}" style="padding:4px;border:1px solid var(--border);border-radius:6px;">${MG_TIPOS.map(t=>`<option ${t===tipo?'selected':''}>${t}</option>`).join('')}</select></td>
+      <td style="padding:6px;text-align:center;">${bul}</td>
+      <td style="padding:6px;">${avisos.length?`<span style="color:#E65100;font-size:11px;font-weight:700;">⚠ falta: ${avisos.join(', ')}</span>`:'<span style="color:#2E7D32;">✓</span>'}</td>
+    </tr>`;
+  }).join('');
+  mgActualizarContador();
+}
+function mgActualizarContador(){
+  const n=document.querySelectorAll('.mgChk:checked').length;
+  const cajas=[...document.querySelectorAll('.mgChk:checked')].reduce((s,c)=>s+(parseInt((_mgFilas[+c.dataset.i]||{}).bul)||1),0);
+  document.getElementById('mgCount').textContent=`${n} guías · ${cajas} bultos seleccionados`;
+}
+function mgMarcarTodas(v){ document.querySelectorAll('.mgChk').forEach(c=>c.checked=v); mgActualizarContador(); }
+function mgTipoATodas(){
+  const t=document.getElementById('mgTipoTodas').value; if(!t) return;
+  document.querySelectorAll('.mgTipo').forEach(s=>s.value=t);
+}
+
+/* Convierte una guía en filas del manifiesto (una fila por caja) */
+function mgFilasDeGuia(g, tienda, ofi, tipo){
+  const total = parseInt(g.bul)||1;
+  const contenido = String(g.desc || (g.items||[]).map(it=>it.desc).filter(Boolean).join(',') || '').toUpperCase().trim();
+  const valorTotal = (g.items||[]).reduce((s,it)=>s+(parseFloat(it.valor)||0),0);
+  let destino = String(g.dC||'').toUpperCase().trim();
+  if(destino && !/VENEZUELA/.test(destino)) destino += ',VENEZUELA';
+  const filas=[];
+  for(let i=0;i<total;i++){
+    const c = (g.cajas && g.cajas[i]) || {};
+    const tieneCaja = c && (mgNum(c.peso)!==null || mgNum(c.largo)!==null);
+    let peso, largo, alto, ancho;
+    if(total===1){ peso=mgNum(g.peso); largo=mgNum(g.largo); alto=mgNum(g.alto); ancho=mgNum(g.ancho); }
+    else if(tieneCaja){ peso=mgNum(c.peso); largo=mgNum(c.largo); alto=mgNum(c.alto); ancho=mgNum(c.ancho); }
+    else { const pt=mgNum(g.peso); peso = pt!==null ? Math.round(pt/total*100)/100 : null; largo=mgNum(g.largo); alto=mgNum(g.alto); ancho=mgNum(g.ancho); }
+    filas.push({
+      fecha: mgFechaDe(g),
+      guia: tienda==='CJL' ? g.cjl : g.col,
+      bultos: 1,
+      contenido,
+      remitente: String(g.rN||'').toUpperCase().trim(),
+      remDoc: String(g.rD||'').trim(),
+      remTel: String(g.rT||'').replace(/\D/g,''),
+      consignatario: String(g.dN||'').toUpperCase().trim(),
+      conDoc: String(g.dD||'').trim(),
+      conTel: String(g.dT||'').replace(/\D/g,'').replace(/^0+/,''),
+      destino,
+      oficina: String(ofi||'').toUpperCase().trim(),
+      valor: i===0 ? valorTotal : null,
+      tipo,
+      kg: peso, largo, alto, ancho
+    });
+  }
+  return filas;
+}
+
+/* Arma el libro Excel con el mismo formato del manifiesto que se entrega a Global */
+function mgConstruirLibro(ExcelJS, filas, costoKg){
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('SALIDA');
+  const thin = {style:'thin'};
+  const borde = {top:thin,left:thin,bottom:thin,right:thin};
+  const centro = {horizontal:'center',vertical:'middle',wrapText:true};
+  const AZUL='FFDEEAF6', AZUL2='FF9CC2E5', NARANJA='FFF7CAAC';
+  const anchos = {A:12.43,B:21,C:10.71,D:57.14,E:40,F:20,G:16,H:40,I:20,J:16,K:30,L:30,M:12,N:16,O:9,P:9,Q:9,R:9,S:9,T:12,U:10,V:14.71};
+  Object.entries(anchos).forEach(([k,w])=>ws.getColumn(k).width=w);
+
+  ws.mergeCells('A2:V4');
+  const t = ws.getCell('A2');
+  t.value='MANIFIESTO SEMANAL';
+  t.font={name:'Calibri',size:36,bold:true};
+  t.alignment={horizontal:'left',vertical:'middle'};
+
+  ws.mergeCells('P5:R5');
+  const cm = ws.getCell('P5');
+  cm.value='Centímetros';
+  cm.font={name:'Calibri',size:11,bold:true}; cm.alignment=centro;
+  cm.fill={type:'pattern',pattern:'solid',fgColor:{argb:NARANJA}};
+  ['P5','Q5','R5'].forEach(a=>ws.getCell(a).border=borde);
+
+  const cab=['FECHA DE EMISIÓN','GUIA\nALIADO','N° DE BULTOS','CONTENIDO','REMITENTE','DOCUMENTO DE IDENTIDAD','TELEFONO','CONSIGNATARIO','DOCUMENTO DE IDENTIDAD','TELEFONO','DESTINO','DIRECCION OFICINA DE DESTINO','VALOR EN USD','TIPO DE \nENVÍO','KG','Largo','Alto','Ancho','VOL','PESO FACTURABLE','COSTO','TARIFA'];
+  cab.forEach((txt,i)=>{
+    const c=ws.getCell(6,i+1);
+    c.value=txt; c.font={name:'Calibri',size:11,bold:true}; c.alignment=centro; c.border=borde;
+    c.fill={type:'pattern',pattern:'solid',fgColor:{argb: i===21?AZUL2:AZUL}};
+  });
+  ws.getRow(6).height=48;
+
+  const R0=7;
+  filas.forEach((f,idx)=>{
+    const r=R0+idx;
+    const row=ws.getRow(r); row.height=23.25;
+    const vals=[f.fecha,f.guia,f.bultos,f.contenido,f.remitente,f.remDoc,f.remTel,f.consignatario,f.conDoc,f.conTel,f.destino,f.oficina,f.valor,f.tipo,f.kg,f.largo,f.alto,f.ancho];
+    vals.forEach((v,i)=>{ ws.getCell(r,i+1).value = (v===undefined||v===null||v==='') ? null : v; });
+    ws.getCell(r,19).value={formula:`(P${r}*Q${r}*R${r})/5000`};
+    ws.getCell(r,20).value={formula:`IF(COUNT(O${r}:R${r})=0,"",MAX(1,O${r},S${r}))`};
+    ws.getCell(r,21).value=costoKg;
+    ws.getCell(r,22).value={formula:`IF(T${r}="","",T${r}*U${r})`};
+    for(let c=1;c<=22;c++){
+      const cell=ws.getCell(r,c);
+      cell.font={name:'Calibri',size:12,bold:c===20};
+      cell.alignment=centro; cell.border=borde;
+      if(c===21||c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
+    }
+    ws.getCell(r,1).numFmt='d/m/yyyy';
+    ws.getCell(r,2).numFmt='@';
+    ws.getCell(r,13).numFmt='"$"#,##0.00';
+    ws.getCell(r,19).numFmt='0.00'; ws.getCell(r,20).numFmt='0.00';
+    ws.getCell(r,21).numFmt='"S/" #,##0.00'; ws.getCell(r,22).numFmt='"S/" #,##0.00';
+    ws.getCell(r,14).dataValidation={type:'list',allowBlank:true,formulae:['"'+MG_TIPOS.join(',')+'"']};
+  });
+
+  const RT=R0+filas.length;
+  ws.mergeCells(`A${RT}:B${RT}`);
+  ws.getCell(RT,1).value='TOTAL BULTOS';
+  ws.getCell(RT,3).value={formula:`SUM(C${R0}:C${RT-1})`};
+  ws.getCell(RT,15).value={formula:`SUM(O${R0}:O${RT-1})`};
+  ws.getCell(RT,19).value={formula:`SUM(S${R0}:S${RT-1})`};
+  ws.getCell(RT,20).value={formula:`SUM(T${R0}:T${RT-1})`};
+  ws.getCell(RT,22).value={formula:`SUM(V${R0}:V${RT-1})`};
+  for(let c=1;c<=22;c++){
+    const cell=ws.getCell(RT,c);
+    cell.font={name:'Calibri',size:11,bold:true}; cell.alignment=centro; cell.border=borde;
+    if(c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
+  }
+  ws.getCell(RT,15).numFmt='0.00'; ws.getCell(RT,19).numFmt='0.00'; ws.getCell(RT,20).numFmt='0.00';
+  ws.getCell(RT,22).numFmt='"S/" #,##0.00';
+  ws.views=[{state:'frozen',ySplit:6}];
+  return wb;
+}
+
+async function exportarManifiestoGlobal(){
+  if(!window.ExcelJS) return toast('No cargó la librería de Excel. Recarga con Ctrl+F5',1);
+  const tienda = document.getElementById('mgTienda').value;
+  const fechaMan = document.getElementById('mgFecha').value;
+  const costo = parseFloat(String(document.getElementById('mgCosto').value).replace(',','.'));
+  if(!fechaMan) return toast('Elige la fecha del manifiesto',1);
+  if(!isFinite(costo) || costo<=0) return toast('Escribe un costo por kilo válido',1);
+  const marcadas=[...document.querySelectorAll('.mgChk:checked')].map(c=>+c.dataset.i);
+  if(!marcadas.length) return toast('Selecciona al menos una guía',1);
+  let filas=[]; const guardar=[];
+  marcadas.forEach(i=>{
+    const g=_mgFilas[i];
+    const ofi=(document.querySelector(`.mgOfi[data-i="${i}"]`)||{}).value||'';
+    const tipo=(document.querySelector(`.mgTipo[data-i="${i}"]`)||{}).value||'VARIADO';
+    filas=filas.concat(mgFilasDeGuia(g,tienda,ofi,tipo));
+    const cambios={};
+    if(ofi && ofi!==g.oficinaZoom) cambios.oficinaZoom=ofi;
+    if(tipo!==g.tipoEnvio) cambios.tipoEnvio=tipo;
+    if(Object.keys(cambios).length) guardar.push([g,cambios]);
+  });
+  try{
+    try{ localStorage.setItem('mgCostoKg',String(costo)); }catch(e){}
+    const wb=mgConstruirLibro(ExcelJS, filas, costo);
+    const buf=await wb.xlsx.writeBuffer();
+    const [y,m,d]=fechaMan.split('-');
+    const nombre=`${d}_${MG_MESES[+m-1]}_${tienda==='CJL'?'CHORRILLOS':'LOS_OLIVOS'}.xlsx`;
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=nombre;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast(`✅ Manifiesto ${nombre} descargado (${marcadas.length} guías, ${filas.length} bultos)`);
+    // Recordar oficina y tipo de envío en cada guía para la próxima vez
+    for(const [g,c] of guardar){ await updateGuiaFS(g.col,c); Object.assign(g,c); }
+  }catch(e){ console.error(e); toast('Error al generar el Excel: '+e.message,1); }
+}
+
 function nxt(){return guias.length+1+corrOf;}
 function fc(p,n){return `${p}-${String(n).padStart(4,'0')}`;}
 
@@ -1399,6 +1663,7 @@ function generarGuia(){
     peso:v('gPeso')||'—',bul:v('gBul')||'1',
     alto,largo,ancho,dims,
     desc:v('gDesc'),
+    tipoEnvio:document.getElementById('gTipo').value,
     pago:document.getElementById('gPago').value,
     obs:v('gObs'),usr:cu.nombre,
     userKey:cu.user,
@@ -1427,6 +1692,7 @@ function generarGuia(){
 function resetG(){
   ['gRN','gRD','gRT','gRC','gRDir','gDN','gDD','gDT','gDC','gDDir','gDesc','gObs','gPeso','gAlto','gLargo','gAncho'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('gBul').value='1';
+  const gt=document.getElementById('gTipo');if(gt)gt.value='VARIADO';
   document.getElementById('gAlert').classList.remove('show');
   items=[];renderItems();
 }
@@ -3130,6 +3396,13 @@ async function enviarAZoom(){
           if(gi>=0) guias[gi].guiaZoom = String(zoomGuiaNumero);
           ag.guiaZoom = String(zoomGuiaNumero);
         }
+        // Guardar la oficina ZOOM de destino (para el manifiesto de Global)
+        const ofiNom = (sucOpt && sucOpt.dataset && sucOpt.dataset.nom) ? sucOpt.dataset.nom : '';
+        if(ofiNom){
+          await updateGuiaFS(ag.col, {oficinaZoom: ofiNom});
+          ag.oficinaZoom = ofiNom;
+          if(gi>=0) guias[gi].oficinaZoom = ofiNom;
+        }
       }
       document.getElementById('zoomStatus').style.display='none';
       document.getElementById('zoomDatos').style.display='none';
@@ -3414,6 +3687,7 @@ function abrirEditar(col){
   document.getElementById('eLargo').value=g.largo||'';
   document.getElementById('eAncho').value=g.ancho||'';
   document.getElementById('eDesc').value=g.desc||'';
+  document.getElementById('eTipo').value=g.tipoEnvio||'';
   document.getElementById('eObs').value=g.obs||'';
   document.getElementById('editAlert').className='al';
   document.getElementById('ovEditar').classList.add('show');
@@ -3446,6 +3720,7 @@ async function guardarEdicion(){
     peso:document.getElementById('ePeso').value.trim()||'—',
     alto, largo, ancho, dims,
     desc:document.getElementById('eDesc').value.trim(),
+    tipoEnvio:document.getElementById('eTipo').value,
     obs:document.getElementById('eObs').value.trim(),
   };
   try{
