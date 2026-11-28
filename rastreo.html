@@ -238,6 +238,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
           <option value="Recogido">📦 Recogido</option>
           <option value="En almacén">🏬 En almacén</option>
           <option value="En tránsito">🚚 En tránsito</option>
+          <option value="En aduana">📋 En proceso de aduana</option>
+          <option value="Liberado de aduana">✅ Liberado de aduana</option>
+          <option value="En espera de enlace">🔗 En espera de enlace a empresa local (Colombia)</option>
           <option value="En reparto">🛵 En reparto local</option>
           <option value="Entregado">✅ Entregado</option>
           <option value="Con incidencia">⚠️ Con incidencia</option>
@@ -398,9 +401,14 @@ async function buscar(){
         // Buscar parcial por COL
         const snapPartial = await db.collection('guias')
           .orderBy('col').startAt(q).endAt(q+'\uf8ff').limit(1).get();
-        if(!snapPartial.empty){
-          docRef = db.collection('guias').doc(snapPartial.docs[0].id);
-          docSnap = snapPartial.docs[0];
+        let snapPartialCJL = snapPartial;
+        if(snapPartial.empty){
+          // Guías de Colombia (código con -C): también se encuentran escribiendo CJL-xxxx sin la -C
+          snapPartialCJL = await db.collection('guias').orderBy('cjl').startAt(q).endAt(q+'\uf8ff').limit(1).get();
+        }
+        if(!snapPartialCJL.empty){
+          docRef = db.collection('guias').doc(snapPartialCJL.docs[0].id);
+          docSnap = snapPartialCJL.docs[0];
         } else {
           document.getElementById('sErr').textContent='⚠️ No encontramos ninguna guía con ese código.';
           document.getElementById('sErr').style.background='var(--red2)';
@@ -457,7 +465,7 @@ async function actualizarEstado(){
 }
 
 function render(g){
-  const cfg=getCfg(g.estado);
+  const cfg=getCfg(g.estado,g);
   document.getElementById('stBanner').className='stbanner '+cfg.cls;
   document.getElementById('stBanner').innerHTML=`
     <div class="stb-icon">${cfg.icon}</div>
@@ -513,7 +521,7 @@ function render(g){
 
   // Cargar tracking ZOOM si tiene número asignado
   const guiaZoomNum = obtenerGuiaZoom(g);
-  if(guiaZoomNum){
+  if(guiaZoomNum && g.pais!=='CO'){
     document.getElementById('zoomTrackCard').style.display='block';
     document.getElementById('zoomGuiaNum').textContent = '✈️ Guía ZOOM: ' + guiaZoomNum;
     cargarTrackingZoom(guiaZoomNum);
@@ -537,30 +545,66 @@ const SC={
   'En tránsito'   :{cls:'s-transit',   icon:'🚚', label:'En tránsito Lima → Venezuela'},
   'En aduana'     :{cls:'s-warehouse', icon:'📋', label:'En proceso de aduana'},
   'Liberado de aduana':{cls:'s-warehouse', icon:'✅', label:'Liberado de aduana'},
+  'En espera de enlace':{cls:'s-warehouse', icon:'🔗', label:'En espera de enlace a empresa local'},
   'En reparto'    :{cls:'s-transit',   icon:'🛵', label:'En reparto local'},
   'Entregado'     :{cls:'s-delivered', icon:'✅', label:'Entregado'},
   'Con incidencia':{cls:'s-issue',     icon:'⚠️', label:'Con incidencia'},
 };
-function getCfg(e){return SC[e]||{cls:'s-transit',icon:'🚚',label:e||'En tránsito'};}
+// Textos propios de los envíos a Colombia
+const SC_CO={
+  'En tránsito':{icon:'✈️',label:'Volando Lima → Colombia'},
+  'En aduana':{icon:'📋',label:'En aduanas Colombia'},
+  'Liberado de aduana':{icon:'✅',label:'Liberado de aduanas Colombia'},
+  'En espera de enlace':{icon:'🔗',label:'En espera de enlace a empresa local'},
+  'En reparto':{icon:'🛵',label:'En reparto a través de Inter Rapidísimo'},
+};
+function getCfg(e,g){
+  const base=SC[e]||{cls:'s-transit',icon:'🚚',label:e||'En tránsito'};
+  if(g && g.pais==='CO' && SC_CO[e]) return {...base,...SC_CO[e]};
+  return base;
+}
 
 // ─── TIMELINE STEPS ───
-// Cada paso del sistema de envío:
-const STEPS=[
-  {key:'Ingresado Tienda Los Olivos', icon:'🏬', label:'Ingresado a Tienda Los Olivos', sub:(g)=>`Los Olivos, Lima · ${g.fecha} ${g.hora||''}`},
-  {key:'Ingresado Tienda Chorrillos', icon:'🏬', label:'Ingresado a Tienda Chorrillos', sub:(g)=>`Chorrillos, Lima · ${g.fecha} ${g.hora||''}`},
-  {key:'En tránsito', icon:'🚚', label:'En tránsito Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
-  {key:'En aduana',   icon:'📋', label:'En proceso de aduana Venezuela', sub:(g)=>`Venezuela`},
-  {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduana', sub:(g)=>`Venezuela`},
-  {key:'Entregado',   icon:'✅', label:'Entregado al destinatario', sub:(g)=>`${g.dC}`},
-];
-const ORDER=STEPS.map(s=>s.key);
+function getSTEPS(g){
+  // La tienda se toma de quién creó la guía (antes se miraba el código CJL, que toda guía tiene, y siempre salía Chorrillos)
+  const esCJL = (g.userKey||'').toLowerCase()==='chorrillos' || /Chorrillos/.test(g.estado||'');
+  const tiendaKey = esCJL ? 'Ingresado Tienda Chorrillos' : 'Ingresado Tienda Los Olivos';
+  const tiendaLabel = esCJL ? 'Ingresado a Tienda Chorrillos' : 'Ingresado a Tienda Los Olivos';
+  const tiendaSub = esCJL ? 'Chorrillos, Lima' : 'Los Olivos, Lima';
+  if(g.pais==='CO'){
+    return [
+      {key:tiendaKey, icon:'🏬', label:tiendaLabel, sub:(g)=>`${tiendaSub} · ${g.fecha} ${g.hora||''}`},
+      {key:'En tránsito', icon:'✈️', label:'Volando Lima → Colombia', sub:(g)=>`Lima → Colombia`},
+      {key:'En aduana', icon:'📋', label:'En aduanas Colombia', sub:(g)=>`Colombia`},
+      {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduanas Colombia', sub:(g)=>`Colombia`},
+      {key:'En espera de enlace', icon:'🔗', label:'En espera de enlace a empresa local', sub:(g)=>`Colombia`},
+      {key:'En reparto', icon:'🛵', label:'En reparto a través de Inter Rapidísimo', sub:(g)=>`${g.dC||'Colombia'}`},
+      {key:'Entregado', icon:'✅', label:'Entregado', sub:(g)=>`${g.dC||'Colombia'}`},
+    ];
+  }
+  return [
+    {key:tiendaKey, icon:'🏬', label:tiendaLabel, sub:(g)=>`${tiendaSub} · ${g.fecha} ${g.hora||''}`},
+    {key:'En tránsito', icon:'🚚', label:'En tránsito Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
+    {key:'En aduana',   icon:'📋', label:'En proceso de aduana Venezuela', sub:(g)=>`Venezuela`},
+    {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduana', sub:(g)=>`Venezuela`},
+    {key:'Entregado',   icon:'✅', label:'Entregado al destinatario', sub:(g)=>`${g.dC}`},
+  ];
+}
+const ORDER=[];// dinámico por guía
 
 function buildTimeline(g){
+  const STEPS = getSTEPS(g);
+  const ORDER = STEPS.map(s=>s.key);
   const estado=g.estado||'En tránsito';
   const curIdx=ORDER.indexOf(estado);
   const historial=g.historial||[];
+  // Progresivo: solo se muestran los pasos ya alcanzados (el estado actual y el historial); los siguientes aparecen cuando el paquete avance
+  let alcanzado=curIdx;
+  historial.forEach(h=>{ const k=ORDER.indexOf(h.estado); if(k>alcanzado) alcanzado=k; });
+  if(alcanzado<0) alcanzado=0;
+  const visibles=STEPS.filter(s=>ORDER.indexOf(s.key)<=alcanzado);
 
-  return STEPS.map((s,i)=>{
+  return visibles.map((s,i)=>{
     const si=ORDER.indexOf(s.key);
     let cls='pending', badge='', timeInfo='Pendiente';
 
