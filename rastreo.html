@@ -558,10 +558,17 @@ const SC_CO={
   'En espera de enlace':{icon:'🔗',label:'En espera de enlace a empresa local'},
   'En reparto':{icon:'🛵',label:'En reparto a través de Inter Rapidísimo'},
 };
+// Textos de los envíos a Venezuela (misma ruta que Colombia, con sus textos)
+const SC_VE={
+  'En tránsito':{icon:'✈️',label:'Volando Lima → Venezuela'},
+  'En aduana':{icon:'📋',label:'En aduanas Venezuela'},
+  'Liberado de aduana':{icon:'✅',label:'Liberado de aduanas Venezuela'},
+  'En reparto':{icon:'🛵',label:'En reparto a través de ZOOM'},
+};
 function getCfg(e,g){
   const base=SC[e]||{cls:'s-transit',icon:'🚚',label:e||'En tránsito'};
-  if(g && g.pais==='CO' && SC_CO[e]) return {...base,...SC_CO[e]};
-  return base;
+  if(g && g.pais==='CO') return SC_CO[e] ? {...base,...SC_CO[e]} : base;
+  return SC_VE[e] ? {...base,...SC_VE[e]} : base;
 }
 
 // ─── TIMELINE STEPS ───
@@ -584,10 +591,11 @@ function getSTEPS(g){
   }
   return [
     {key:tiendaKey, icon:'🏬', label:tiendaLabel, sub:(g)=>`${tiendaSub} · ${g.fecha} ${g.hora||''}`},
-    {key:'En tránsito', icon:'🚚', label:'En tránsito Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
-    {key:'En aduana',   icon:'📋', label:'En proceso de aduana Venezuela', sub:(g)=>`Venezuela`},
-    {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduana', sub:(g)=>`Venezuela`},
-    {key:'Entregado',   icon:'✅', label:'Entregado al destinatario', sub:(g)=>`${g.dC}`},
+    {key:'En tránsito', icon:'✈️', label:'Volando Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
+    {key:'En aduana',   icon:'📋', label:'En aduanas Venezuela', sub:(g)=>`Venezuela`},
+    {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduanas Venezuela', sub:(g)=>`Venezuela`},
+    {key:'En reparto',  icon:'🛵', label:'En reparto a través de ZOOM', sub:(g)=>`${g.dC}`},
+    {key:'Entregado',   icon:'✅', label:'Entregado', sub:(g)=>`${g.dC}`},
   ];
 }
 const ORDER=[];// dinámico por guía
