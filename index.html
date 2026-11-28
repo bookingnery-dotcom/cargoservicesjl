@@ -1559,7 +1559,9 @@ function mgConstruirLibro(ExcelJS, filas, costoKg){
   const multi={}; filas.forEach(f=>{multi[f.guia]=(multi[f.guia]||0)+1;});
   filas.forEach((f,idx)=>{
     const r=R0+idx;
-    const row=ws.getRow(r); row.height=23.25;
+    const row=ws.getRow(r);
+    const lineas=Math.max(1,Math.ceil(String(f.contenido||'').length/48));
+    row.height=Math.max(23.25, 16*lineas+8);   // el contenido largo no se corta
     const vals=[f.fecha,f.guia,f.bultos,f.contenido,f.remitente,f.remDoc,f.remTel,f.consignatario,f.conDoc,f.conTel,f.destino,f.oficina,f.valor,f.tipo,f.kg,f.largo,f.alto,f.ancho];
     vals.forEach((v,i)=>{ ws.getCell(r,i+1).value = (v===undefined||v===null||v==='') ? null : v; });
     // Resultados calculados (se guardan junto a la fórmula para que se vean aunque el visor no recalcule)
@@ -1578,8 +1580,8 @@ function mgConstruirLibro(ExcelJS, filas, costoKg){
       const cell=ws.getCell(r,c);
       cell.font={name:'Calibri',size:12,bold:c===20};
       cell.alignment=centro; cell.border=borde;
-      if(multi[f.guia]>1) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};   // fila completa A–V en amarillo
-      else if(c===21||c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
+      if(c===21||c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
+      else if(c===2 && multi[f.guia]>1) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};   // solo el código de guía, cuando tiene varias cajas
     }
     ws.getCell(r,1).numFmt='d/m/yyyy';
     ws.getCell(r,2).numFmt='@';
