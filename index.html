@@ -1488,7 +1488,9 @@ function mgTipoATodas(){
 /* Convierte una guía en filas del manifiesto (una fila por caja) */
 function mgFilasDeGuia(g, tienda, ofi, tipo){
   const total = parseInt(g.bul)||1;
-  const contenido = String(g.desc || (g.items||[]).map(it=>it.desc).filter(Boolean).join(',') || '').toUpperCase().trim();
+  // Contenido = lo mismo que la Declaración Jurada de Valor: la descripción de cada ítem; si no hay ítems, la descripción de la guía
+  const itemsDesc = (g.items||[]).map(it=>String(it.desc||'').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const contenido = String(itemsDesc.length ? itemsDesc.join(',') : (g.desc||'')).toUpperCase().trim();
   const valorTotal = (g.items||[]).reduce((s,it)=>s+(parseFloat(it.valor)||0),0);
   let destino = String(g.dC||'').toUpperCase().trim();
   if(destino && !/VENEZUELA/.test(destino)) destino += ',VENEZUELA';
@@ -1576,8 +1578,8 @@ function mgConstruirLibro(ExcelJS, filas, costoKg){
       const cell=ws.getCell(r,c);
       cell.font={name:'Calibri',size:12,bold:c===20};
       cell.alignment=centro; cell.border=borde;
-      if(c===21||c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
-      else if(multi[f.guia]>1) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};
+      if(multi[f.guia]>1) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}};   // fila completa A–V en amarillo
+      else if(c===21||c===22) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZUL}};
     }
     ws.getCell(r,1).numFmt='d/m/yyyy';
     ws.getCell(r,2).numFmt='@';
@@ -1603,7 +1605,6 @@ function mgConstruirLibro(ExcelJS, filas, costoKg){
   }
   ws.getCell(RT,15).numFmt='0.00'; ws.getCell(RT,19).numFmt='0.00'; ws.getCell(RT,20).numFmt='0.00';
   ws.getCell(RT,22).numFmt='"S/" #,##0.00';
-  ws.views=[{state:'frozen',ySplit:6}];
   wb.calcProperties={fullCalcOnLoad:true};
   return wb;
 }
@@ -1617,6 +1618,8 @@ async function exportarManifiestoGlobal(){
   if(!isFinite(costo) || costo<=0) return toast('Escribe un costo por kilo válido',1);
   const marcadas=[...document.querySelectorAll('.mgChk:checked')].map(c=>+c.dataset.i);
   if(!marcadas.length) return toast('Selecciona al menos una guía',1);
+  // Orden del Excel: el mismo en que se fueron registrando (la más antigua primero, la más reciente al final)
+  marcadas.sort((a,b)=>String(_mgFilas[a].ts||'').localeCompare(String(_mgFilas[b].ts||'')) || (_mgFilas[a].n||0)-(_mgFilas[b].n||0));
   let filas=[]; const guardar=[];
   marcadas.forEach(i=>{
     const g=_mgFilas[i];
