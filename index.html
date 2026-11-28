@@ -573,7 +573,7 @@ tbody tr:hover{background:#FAFCFF;}
             <div class="fi ni"><label>Peso (kg)</label><div class="fi-w"><input id="gPeso" type="number" placeholder="0.00" step="0.01"></div></div>
             <div class="fi ni"><label>N° de cajas</label><div class="fi-w"><input id="gBul" type="number" value="1" min="1"></div></div>
             <div class="fi ni"><label>Forma de pago</label><div class="fi-w"><select id="gPago"><option>Contado</option><option>Crédito</option><option>Contra entrega</option></select></div></div>
-            <div class="fi ni s2"><label>Descripción del contenido</label><div class="fi-w"><input id="gDesc" type="text" placeholder="¿Qué contiene el paquete?"></div></div>
+            <div class="fi ni s2"><label>Descripción del contenido</label><div class="fi-w"><select id="gDescSel" onchange="gDescCambio()"><option>KILO VARIADO</option><option>ELECTRÓNICOS</option><option>DOCUMENTOS</option><option>CELULARES</option><option>COMERCIAL</option><option value="__otro">OTRO (escribir)…</option></select><input id="gDesc" type="text" value="KILO VARIADO" placeholder="¿Qué contiene el paquete?" style="display:none;margin-top:6px;"></div></div>
             <div class="fi ni s2"><label>Tipo de envío (manifiesto Global)</label><div class="fi-w"><select id="gTipo"><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
             <div class="fi ni s4" style="display:flex;flex-direction:column;">
               <label>Medidas del paquete (cm)</label>
@@ -1015,7 +1015,7 @@ tbody tr:hover{background:#FAFCFF;}
         <div class="fi ni"><label>Alto (cm)</label><div class="fi-w"><input type="text" id="eAlto"></div></div>
         <div class="fi ni"><label>Largo (cm)</label><div class="fi-w"><input type="text" id="eLargo"></div></div>
         <div class="fi ni"><label>Ancho (cm)</label><div class="fi-w"><input type="text" id="eAncho"></div></div>
-        <div class="fi ni" style="grid-column:span 2;"><label>Descripción del contenido</label><div class="fi-w"><input type="text" id="eDesc"></div></div>
+        <div class="fi ni" style="grid-column:span 2;"><label>Descripción del contenido</label><div class="fi-w"><input type="text" id="eDesc" list="eDescLista"><datalist id="eDescLista"><option value="KILO VARIADO"><option value="ELECTRÓNICOS"><option value="DOCUMENTOS"><option value="CELULARES"><option value="COMERCIAL"></datalist></div></div>
         <div class="fi ni"><label>Tipo de envío</label><div class="fi-w"><select id="eTipo"><option value="">— sin definir —</option><option>VARIADO</option><option>ELECTRÓNICO</option><option>DOCUMENTO</option><option>CELULAR</option><option>COMERCIAL</option></select></div></div>
         <div class="fi ni" style="grid-column:span 3;"><label>Observaciones</label><div class="fi-w"><input type="text" id="eObs"></div></div>
       </div>
@@ -1396,7 +1396,7 @@ function mgCargarLista(){
   const desdeV = document.getElementById('mgDesde').value;
   const desde = desdeV ? new Date(desdeV+'T00:00:00Z') : null;
   const lista = guias.filter(g=> (tienda==='CJL') === mgEsCJL(g) && !g.archivado)
-    .sort((a,b)=>(a.n||0)-(b.n||0));
+    .sort((a,b)=>String(b.ts||'').localeCompare(String(a.ts||'')) || (b.n||0)-(a.n||0));   // más nuevas primero
   _mgFilas = lista;
   const tb = document.getElementById('mgBody');
   if(!lista.length){ tb.innerHTML='<tr><td colspan="10" style="padding:24px;text-align:center;color:var(--t2);">No hay guías pendientes de manifiesto en esta tienda.</td></tr>'; mgActualizarContador(); return; }
@@ -1476,7 +1476,8 @@ async function mgAutoOficinas(run){
 function mgActualizarContador(){
   const n=document.querySelectorAll('.mgChk:checked').length;
   const cajas=[...document.querySelectorAll('.mgChk:checked')].reduce((s,c)=>s+(parseInt((_mgFilas[+c.dataset.i]||{}).bul)||1),0);
-  document.getElementById('mgCount').textContent=`${n} guías · ${cajas} bultos seleccionados`;
+  const _t=guias.filter(g=>!g.archivado), _c=_t.filter(g=>!mgEsCJL(g)).length, _j=_t.length-_c;
+  document.getElementById('mgCount').textContent=`${n} guías · ${cajas} bultos seleccionados  |  Pendientes en el sistema: COL ${_c} · CJL ${_j}`;
 }
 function mgMarcarTodas(v){ document.querySelectorAll('.mgChk').forEach(c=>c.checked=v); mgActualizarContador(); }
 function mgTipoATodas(){
@@ -1755,9 +1756,15 @@ function generarGuia(){
   updCorr();updDash();
   toast('Guía '+col+' generada — '+g.bul+' caja(s) ✓');
 }
+function gDescCambio(){
+  const sel=document.getElementById('gDescSel'), inp=document.getElementById('gDesc');
+  if(sel.value==='__otro'){ inp.style.display='block'; inp.value=''; inp.focus(); }
+  else { inp.style.display='none'; inp.value=sel.value; }
+}
 function resetG(){
-  ['gRN','gRD','gRT','gRC','gRDir','gDN','gDD','gDT','gDC','gDDir','gDesc','gObs','gPeso','gAlto','gLargo','gAncho'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  ['gRN','gRD','gRT','gRC','gRDir','gDN','gDD','gDT','gDC','gDDir','gObs','gPeso','gAlto','gLargo','gAncho'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   document.getElementById('gBul').value='1';
+  const gds=document.getElementById('gDescSel'); if(gds){ gds.value='KILO VARIADO'; gDescCambio(); }
   const gt=document.getElementById('gTipo');if(gt)gt.value='VARIADO';
   document.getElementById('gAlert').classList.remove('show');
   items=[];renderItems();
