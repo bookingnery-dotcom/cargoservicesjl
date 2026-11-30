@@ -1973,7 +1973,7 @@ function barcodeSVG(txt, alto){
 }
 // Una sola barra, con el mismo código correlativo que muestra la etiqueta (COL o CJL)
 function barrasDeEtiqueta(g){
-  return barcodeSVG(corrMode==='CJL' ? (g.cjl||'') : (g.col||''),'34px');
+  return barcodeSVG(corrMode==='CJL' ? (g.cjl||'') : (g.col||''),'52px');
 }
 
 function getDisplayCode(g){
@@ -2033,17 +2033,11 @@ function buildLabel(g, qrId, cb, cajaNum=1, totalCajas=1){
     </div>
     ${g.obs?`<div class="et-obs"><small>Obs.:</small><span>${g.obs}</span></div>`:''}
     <div class="et-bottom">
-      <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:3px;">
-        <div style="border:2.5px solid #111;border-radius:5px;padding:3px;background:#fff;">
-          <img src="${qrUrl}" width="96" height="96" style="display:block;" alt="QR">
-        </div>
-        <div style="font-size:7.5px;color:#555;text-align:center;letter-spacing:.5px;text-transform:uppercase;font-weight:700;">Escanear · Rastrear</div>
-      </div>
       <div class="et-bottom-text">
         <div class="et-bottom-brand">CARGO SERVICES JL</div>
         <div class="et-bottom-num"><em>${dc.code}</em></div>
         ${barrasDeEtiqueta(g)}
-        <div class="et-bottom-sub">${totalCajas>1?cajaInfo:'Estado: '+(g.estado||'En tránsito')}</div>
+        ${totalCajas>1?`<div class="et-bottom-sub">${cajaInfo}</div>`:''}
       </div>
     </div>
   </div>
@@ -2099,17 +2093,11 @@ function getLabelHTML(g, cajaNum, totalCajas){
     </div>
     ${g.obs?`<div class="et-obs"><small>Obs.:</small><span>${g.obs}</span></div>`:''}
     <div class="et-bottom">
-      <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:3px;">
-        <div style="border:2px solid #111;border-radius:4px;padding:3px;background:#fff;">
-          <img src="${qrUrl}" width="84" height="84" style="display:block;" alt="QR">
-        </div>
-        <div style="font-size:6pt;color:#555;text-align:center;letter-spacing:.5px;text-transform:uppercase;font-weight:700;">Escanear · Rastreo</div>
-      </div>
       <div class="et-bottom-text">
         <div class="et-bottom-brand">CARGO SERVICES JL</div>
         <div class="et-bottom-num"><em>${dc.code}</em></div>
         ${barrasDeEtiqueta(g)}
-        <div class="et-bottom-sub">${totalCajas>1?cajaInfo:'Estado: '+(g.estado||'En tránsito')}</div>
+        ${totalCajas>1?`<div class="et-bottom-sub">${cajaInfo}</div>`:''}
       </div>
     </div>
   </div>`;
