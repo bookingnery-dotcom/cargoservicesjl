@@ -610,6 +610,8 @@ tbody tr:hover{background:#FAFCFF;}
             <input type="text" id="sq" placeholder="Buscar guía, cliente, ciudad..." oninput="renderReg()">
           </div>
           <button class="btn sm" style="background:var(--amber);color:var(--navy);font-weight:800;" onclick="abrirManifiestoGlobal()">📊 Manifiesto Global</button>
+          <button class="btn sm" id="btnRestaurar" style="display:none;background:#7C3AED;color:#fff;font-weight:800;" onclick="abrirRestaurar()">♻️ Restaurar guías</button>
+          <button class="btn sm" id="btnRespaldo" style="display:none;background:#0F766E;color:#fff;font-weight:800;" onclick="respaldarTodo()">💾 Respaldar datos</button>
           <button class="btn bs sm" onclick="exportExcel()">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
             Exportar Excel Pro
@@ -863,6 +865,17 @@ tbody tr:hover{background:#FAFCFF;}
 
 <!-- MODAL ZOOM -->
 
+<div class="ov" id="ovRestaurar">
+  <div class="modal" style="max-width:760px;width:96%;max-height:92vh;overflow:auto;">
+    <div class="mh"><h4>♻️ Restaurar guías desde archivo</h4><button class="mcl" onclick="closeOv('ovRestaurar')">✕</button></div>
+    <div class="mb">
+      <p style="font-size:13px;color:var(--t2);margin-bottom:10px;">Selecciona el archivo <b>restauracion_guias.json</b>. Primero verás una vista previa; no se guarda nada hasta que confirmes. Las guías que ya existan <b>no se tocan</b>.</p>
+      <input type="file" id="rsFile" accept=".json,application/json" onchange="restaurarLeer(this)">
+      <div id="rsPrev" style="margin-top:14px;font-size:13px;"></div>
+    </div>
+    <div class="mf"><button class="btn bg" onclick="closeOv('ovRestaurar')">Cerrar</button><button class="btn bp" id="rsBtn" style="display:none;" onclick="restaurarConfirmar()">♻️ Restaurar</button></div>
+  </div>
+</div>
 <div class="ov" id="ovVerGuia">
   <div class="modal" style="max-width:640px;width:96%;max-height:90vh;overflow:auto;">
     <div class="mh"><h4>📄 Guía <span id="vgTitulo"></span></h4><button class="mcl" onclick="closeOv('ovVerGuia')">✕</button></div>
@@ -1176,6 +1189,7 @@ async function doLogin(){
     escucharUsuarios();
     escucharManifiestos();
     escucharClientes();
+    setTimeout(avisoRespaldo,1500);
     // Iniciar tabla de ítems vacía
     items = [];
     renderItems();
@@ -1397,6 +1411,94 @@ function verGuiaManifiesto(i){
     <tr><td style="padding:6px 10px;color:var(--t3);font-size:12px;vertical-align:top;">Declaración de valor</td><td style="padding:6px 10px;">${itemsHtml}</td></tr>
   </table>`;
   document.getElementById('ovVerGuia').classList.add('show');
+}
+
+/* Respaldo completo: guías (incluye eliminadas/archivadas), manifiestos y clientes → archivo JSON */
+async function respaldarTodo(){
+  try{
+    toast('💾 Preparando respaldo...');
+    const out={version:1,fecha:new Date().toISOString()};
+    for(const c of ['guias','manifiestos','clientes']){
+      const snap=await db.collection(c).get();
+      out[c]=snap.docs.map(d=>({_id:d.id,...d.data()}));
+    }
+    const txt=JSON.stringify(out,(k,v)=>(v&&typeof v==='object'&&typeof v.toDate==='function')?{_ts:v.toDate().toISOString()}:v);
+    const blob=new Blob([txt],{type:'application/json'});
+    const a=document.createElement('a');
+    const d=new Date(); const pad=n=>String(n).padStart(2,'0');
+    a.href=URL.createObjectURL(blob);
+    a.download=`respaldo_cargo_${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    try{localStorage.setItem('csjl_ultResp',String(Date.now()));}catch(e){}
+    toast(`✅ Respaldo descargado: ${out.guias.length} guías, ${out.manifiestos.length} manifiestos, ${out.clientes.length} clientes`);
+  }catch(e){ toast('❌ Error en el respaldo: '+(e.message||e),1); }
+}
+/* ─── Restaurar guías desde archivo (solo crea las que NO existen) ─── */
+let rsData=null;
+function abrirRestaurar(){
+  rsData=null; document.getElementById('rsFile').value=''; document.getElementById('rsPrev').innerHTML=''; document.getElementById('rsBtn').style.display='none';
+  document.getElementById('ovRestaurar').classList.add('show');
+}
+function rsMasComun(arr){ const c={}; arr.filter(Boolean).forEach(x=>c[x]=(c[x]||0)+1); return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''; }
+async function restaurarLeer(inp){
+  const prev=document.getElementById('rsPrev'); const f=inp.files[0]; if(!f) return;
+  try{
+    prev.innerHTML='🔄 Leyendo y comprobando contra la base de datos...';
+    const j=JSON.parse(await f.text());
+    if(j.tipo!=='restauracion_guias'||!Array.isArray(j.guias)) throw new Error('El archivo no es de restauración de guías');
+    // usuario de Los Olivos y nombre: se toman de las guías existentes
+    const olv=guias.filter(g=>(g.userKey||'').toLowerCase()!=='chorrillos');
+    const chr=guias.filter(g=>(g.userKey||'').toLowerCase()==='chorrillos');
+    const ukO=rsMasComun(olv.map(g=>g.userKey))||(cu&&cu.user)||'admin';
+    const usrO=rsMasComun(olv.map(g=>g.usr))||(cu&&cu.nombre)||'';
+    const usrC=rsMasComun(chr.map(g=>g.usr))||'Chorrillos';
+    const lista=j.guias.map(g=>({...g,userKey:g.userKey==='__OLIVOS__'?ukO:g.userKey,usr:g.usr==='__USR__'?(g.userKey==='Chorrillos'?usrC:usrO):g.usr}));
+    // ¿cuáles existen ya? (se consulta Firestore directamente, incluidas eliminadas/archivadas)
+    const existe={};
+    for(let i=0;i<lista.length;i+=25){
+      await Promise.all(lista.slice(i,i+25).map(async g=>{ const d=await db.collection('guias').doc(g.col).get(); existe[g.col]=d.exists; }));
+    }
+    const nuevas=lista.filter(g=>!existe[g.col]);
+    const ya=lista.length-nuevas.length;
+    const olvN=nuevas.filter(g=>(g.userKey||'').toLowerCase()!=='chorrillos'), chrN=nuevas.filter(g=>(g.userKey||'').toLowerCase()==='chorrillos');
+    const bul=nuevas.reduce((a,g)=>a+(parseInt(g.bul)||1),0);
+    const rango=(a)=>a.length?`${a[0].col} … ${a[a.length-1].col}`:'—';
+    rsData=nuevas;
+    prev.innerHTML=`<div style="padding:12px;background:#F1F5F9;border-radius:8px;line-height:1.7;">
+      <b>En el archivo:</b> ${lista.length} guías<br>
+      <b>Ya existen (no se tocan):</b> ${ya}<br>
+      <b style="color:#15803D;">Se van a crear:</b> ${nuevas.length} guías (${bul} bultos)<br>
+      · Los Olivos: ${olvN.length} (${rango(olvN)}) — usuario "${ukO}"<br>
+      · Chorrillos: ${chrN.length} (${rango(chrN)})<br>
+      <span style="color:var(--t3);font-size:12px;">Quedan con estado <b>En tránsito</b>, así que no se enviará ningún mensaje automático. Forma de pago y servicio quedan vacíos (el manifiesto no los trae).</span></div>
+      <div style="max-height:240px;overflow:auto;margin-top:10px;border:1px solid var(--border);border-radius:8px;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="background:#F1F5F9;"><th style="padding:5px 8px;text-align:left;">Código</th><th style="padding:5px 8px;text-align:left;">Fecha</th><th style="padding:5px 8px;text-align:left;">Remitente</th><th style="padding:5px 8px;text-align:left;">Destino</th><th style="padding:5px 8px;">Cajas</th></tr></thead><tbody>${nuevas.map(g=>`<tr><td style="padding:4px 8px;border-top:1px solid var(--border);font-weight:700;">${(g.userKey||'').toLowerCase()==='chorrillos'?g.cjl:g.col}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${g.fecha}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${(g.rN||'').replace(/</g,'&lt;')}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${(g.dC||'').replace(/</g,'&lt;')}</td><td style="padding:4px 8px;border-top:1px solid var(--border);text-align:center;">${g.bul}</td></tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('rsBtn').style.display=nuevas.length?'':'none';
+  }catch(e){ prev.innerHTML=`<span style="color:var(--red);">❌ ${e.message||e}</span>`; rsData=null; document.getElementById('rsBtn').style.display='none'; }
+}
+async function restaurarConfirmar(){
+  if(!rsData||!rsData.length) return;
+  if(!confirm(`¿Crear ${rsData.length} guías en la base de datos?`)) return;
+  const btn=document.getElementById('rsBtn'); btn.disabled=true;
+  try{
+    let hechas=0;
+    for(let i=0;i<rsData.length;i+=400){
+      const lote=db.batch();
+      rsData.slice(i,i+400).forEach(g=>{ lote.set(db.collection('guias').doc(g.col),g); });
+      await lote.commit(); hechas=Math.min(i+400,rsData.length);
+      toast(`♻️ Restaurando... ${hechas}/${rsData.length}`);
+    }
+    toast(`✅ ${rsData.length} guías restauradas`);
+    document.getElementById('rsPrev').innerHTML=`<div style="padding:12px;background:#DCFCE7;border-radius:8px;"><b>✅ Listo: ${rsData.length} guías restauradas.</b><br>Revisa el Registro de Guías y el número de la próxima guía antes de crear una nueva.</div>`;
+    rsData=null; btn.style.display='none';
+  }catch(e){ toast('❌ Error al restaurar: '+(e.message||e),1); }
+  btn.disabled=false;
+}
+
+function avisoRespaldo(){
+  if(!(cu && cu.role==='admin')) return;
+  const b=document.getElementById('btnRespaldo'); if(b) b.style.display=''; const b2=document.getElementById('btnRestaurar'); if(b2) b2.style.display='';
+  let ult=0; try{ult=parseInt(localStorage.getItem('csjl_ultResp')||'0');}catch(e){}
+  if(Date.now()-ult>3*24*3600*1000) toast('💾 Hace más de 3 días sin respaldar: pulsa "Respaldar datos" en Registro de Guías',1);
 }
 
 function exportManifiestoExcel(){
