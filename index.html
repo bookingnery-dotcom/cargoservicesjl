@@ -633,6 +633,9 @@ tbody tr:hover{background:#FAFCFF;}
         <button class="btn sm" style="background:#128C7E;color:#fff;font-weight:800;" onclick="reenviarWARegistroMasivo()">
           📱 Reenviar Registro
         </button>
+        <button class="btn sm" style="background:#1565C0;color:#fff;font-weight:800;" onclick="enviarWASalidaMasivo()">
+          🚚 Mensaje de salida
+        </button>
       </div>
       <div class="card cb0">
         <div class="tw">
@@ -860,6 +863,13 @@ tbody tr:hover{background:#FAFCFF;}
 
 <!-- MODAL ZOOM -->
 
+<div class="ov" id="ovVerGuia">
+  <div class="modal" style="max-width:640px;width:96%;max-height:90vh;overflow:auto;">
+    <div class="mh"><h4>📄 Guía <span id="vgTitulo"></span></h4><button class="mcl" onclick="closeOv('ovVerGuia')">✕</button></div>
+    <div class="mb" id="vgBody"></div>
+    <div class="mf"><button class="btn bg" onclick="closeOv('ovVerGuia')">Cerrar</button></div>
+  </div>
+</div>
 <div class="ov" id="ovManG">
   <div class="modal" style="max-width:1100px;width:96%;">
     <div class="mh" style="background:linear-gradient(135deg,#F9A825,#FBC02D);">
@@ -1335,7 +1345,7 @@ function verManifiesto(mId){
   const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv','En espera de enlace':'bam'};
   const guiasDet=m.guias||[];
   document.getElementById('mDetBody').innerHTML=guiasDet.map((g,i)=>`
-    <tr>
+    <tr onclick="verGuiaManifiesto(${i})" style="cursor:pointer;" title="Ver contenido de la guía">
       <td><span style="color:var(--t3);font-size:12px;">${i+1}</span></td>
       <td><small style="color:var(--t3);">${g.fecha}</small></td>
       <td><span class="${(g.userKey||'').toLowerCase()==='chorrillos'?'bdg bam':'bdg bbl'}">${(g.userKey||'').toLowerCase()==='chorrillos'?g.cjl:g.col}</span></td>
@@ -1349,6 +1359,44 @@ function verManifiesto(mId){
   // Mostrar página de detalle
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById('pg-manifiesto-detalle').classList.add('active');
+}
+
+/* Ver una guía de un manifiesto (solo lectura: sin editar ni eliminar) */
+function verGuiaManifiesto(i){
+  const g=((currentManifiesto&&currentManifiesto.guias)||[])[i]; if(!g) return;
+  const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fila=(k,val)=>`<tr><td style="padding:6px 10px;color:var(--t3);font-size:12px;width:38%;vertical-align:top;">${k}</td><td style="padding:6px 10px;font-weight:600;font-size:13px;">${esc(val)||'—'}</td></tr>`;
+  const cajas=(g.cajas&&g.cajas.length)?g.cajas.map((c,k)=>`Caja ${k+1}: ${[c&&c.peso?c.peso+' kg':'',(c&&c.alto&&c.largo&&c.ancho)?`${c.alto}×${c.largo}×${c.ancho} cm`:'',c&&c.guiaZoom?'ZOOM '+c.guiaZoom:''].filter(Boolean).join(' · ')}`).join('\n'):'';
+  const items=(g.items||[]);
+  const totalItems=items.reduce((a,it)=>a+(parseFloat(it.valor)||0),0);
+  const itemsHtml=items.length?`<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;"><thead><tr style="background:#F1F5F9;"><th style="text-align:left;padding:5px 8px;">Descripción</th><th style="padding:5px 8px;">Cant.</th><th style="text-align:left;padding:5px 8px;">Marca</th><th style="text-align:right;padding:5px 8px;">Valor</th></tr></thead><tbody>${items.map(it=>`<tr><td style="padding:4px 8px;border-top:1px solid var(--border);">${esc(it.desc)}</td><td style="padding:4px 8px;border-top:1px solid var(--border);text-align:center;">${esc(it.cant)}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${esc(it.marca)}</td><td style="padding:4px 8px;border-top:1px solid var(--border);text-align:right;">${(parseFloat(it.valor)||0).toFixed(2)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3" style="text-align:right;padding:5px 8px;font-weight:800;">TOTAL USD</td><td style="text-align:right;padding:5px 8px;font-weight:800;">${totalItems.toFixed(2)}</td></tr></tfoot></table>`:'—';
+  document.getElementById('vgTitulo').textContent=`${g.col||''}${g.cjl?' · '+g.cjl:''}`;
+  document.getElementById('vgBody').innerHTML=`<table style="width:100%;border-collapse:collapse;">
+    ${fila('Fecha de envío',(g.fecha||'')+' '+(g.hora||''))}
+    ${fila('Estado',g.estado)}
+    ${fila('Servicio',g.srv)}
+    ${fila('Forma de pago',g.pago)}
+    ${fila('Remitente',g.rN)}
+    ${fila('Documento remitente',g.rD)}
+    ${fila('Teléfono remitente',g.rT)}
+    ${fila('Origen',g.rC)}
+    ${fila('Destinatario',g.dN)}
+    ${fila('Documento destinatario',g.dD)}
+    ${fila('Teléfono destinatario',g.dT)}
+    ${fila('Destino',g.dC)}
+    ${fila('Dirección destino',g.dDir)}
+    ${fila('Descripción del contenido',g.desc)}
+    ${fila('Tipo de envío',g.tipoEnvio)}
+    ${fila('Bultos',g.bul)}
+    ${fila('Peso (kg)',g.peso)}
+    ${fila('Medidas',g.dims)}
+    ${cajas?`<tr><td style="padding:6px 10px;color:var(--t3);font-size:12px;vertical-align:top;">Cajas</td><td style="padding:6px 10px;font-weight:600;font-size:13px;white-space:pre-line;">${esc(cajas)}</td></tr>`:''}
+    ${g.guiaZoom?fila('Guía ZOOM',g.guiaZoom):''}
+    ${fila('Observaciones',g.obs)}
+    ${fila('Registrada por',g.usr)}
+    <tr><td style="padding:6px 10px;color:var(--t3);font-size:12px;vertical-align:top;">Declaración de valor</td><td style="padding:6px 10px;">${itemsHtml}</td></tr>
+  </table>`;
+  document.getElementById('ovVerGuia').classList.add('show');
 }
 
 function exportManifiestoExcel(){
@@ -4348,6 +4396,34 @@ async function reenviarWARegistroMasivo(){
     await new Promise(r=>setTimeout(r,500));
   }
   toast(`✅ ${enviar.length} mensajes de registro enviados`);
+  deselAll();
+}
+
+// Mensaje de salida a mano (el automático del viernes sigue funcionando igual)
+async function enviarWASalidaUna(col){
+  const g=guias.find(x=>x.col===col); if(!g) return;
+  if(!g.rT) return toast('Esta guía no tiene teléfono del remitente',1);
+  if(!confirm(`¿Enviar el mensaje de salida de ${g.col||g.cjl} a ${g.rN} (${g.rT})?`)) return;
+  toast('📱 Enviando mensaje de salida...');
+  const r=await enviarWASalida(g);
+  if(r && !r.error) toast('✅ Mensaje de salida enviado');
+}
+async function enviarWASalidaMasivo(){
+  const selIds=[...seleccionadas];
+  if(!selIds.length) return toast('Selecciona al menos una guía',1);
+  const selGuias=guias.filter(g=>selIds.includes(g.col));
+  const enviar=selGuias.filter(g=>g.rT);
+  if(selGuias.length-enviar.length>0) toast(`⚠️ ${selGuias.length-enviar.length} guía(s) sin teléfono — se omitirán`,1);
+  if(!enviar.length) return toast('No hay guías con teléfono para notificar',1);
+  if(!confirm(`¿Enviar el mensaje de salida a ${enviar.length} cliente(s)?`)) return;
+  toast(`📱 Enviando ${enviar.length} mensajes de salida...`);
+  let ok=0;
+  for(const g of enviar){
+    const r=await enviarWASalida(g);
+    if(r && !r.error) ok++;
+    await new Promise(r=>setTimeout(r,500));
+  }
+  toast(`✅ ${ok} de ${enviar.length} mensajes de salida enviados`);
   deselAll();
 }
 
