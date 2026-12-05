@@ -1225,20 +1225,26 @@ function escucharGuias(){
     .onSnapshot(snap=>{
       const todas = snap.docs.map(d=>d.data());
       // Vista principal: solo guías NO archivadas
-      guias = todas.filter(g=>!g.archivado);
+      guias = todas.filter(g=>!g.archivado && !g.eliminada);
       document.getElementById('nbadge').textContent=guias.length;
       updDash(); updCorr();
       verificarEstadosAutomaticos();
       if(document.getElementById('pg-registros').classList.contains('active')) renderReg();
     }, err=>{
+      console.log('ERROR guias onSnapshot:', err.code, err.message);
       let q2 = db.collection('guias');
       if(cu.role !== 'admin') q2 = q2.where('userKey','==',cu.user);
       q2.get().then(snap=>{
         const todas = snap.docs.map(d=>d.data());
-        guias = todas.filter(g=>!g.archivado);
+        guias = todas.filter(g=>!g.archivado && !g.eliminada);
         guias.sort((a,b)=>a.ts>b.ts?1:-1);
         document.getElementById('nbadge').textContent=guias.length;
         updDash(); updCorr();
+        if(todas.length && !guias.length) toast('Hay '+todas.length+' guías pero todas están archivadas (revisa Manifiestos)',1);
+      }).catch(e2=>{
+        // Antes este error pasaba en silencio y la lista aparecía vacía
+        console.log('ERROR guias get:', e2.code, e2.message);
+        toast('⚠️ No se pueden leer las guías de la base de datos: ['+(e2.code||err.code||'error')+'] '+(e2.message||err.message),1);
       });
     });
 }
@@ -1936,9 +1942,10 @@ async function eliminarGuia(){
 async function eliminarGuiaDirecto(col){
   const g = guias.find(x=>x.col===col);
   if(!g) return;
-  if(!confirm(`⚠️ ¿Eliminar permanentemente la guía ${col}?\n\nRemitente: ${g.rN}\nDestinatario: ${g.dN}\n\nEsta acción no se puede deshacer.`)) return;
+  if(!confirm(`⚠️ ¿Eliminar la guía ${col}?\n\nRemitente: ${g.rN}\nDestinatario: ${g.dN}\n\nDejará de aparecer en el sistema.`)) return;
   try{
-    await db.collection('guias').doc(col).delete();
+    // Borrado suave: la guía deja de verse en el sistema, pero el documento queda guardado y se puede recuperar
+    await db.collection('guias').doc(col).update({eliminada:true, eliminadaPor:(cu&&cu.user)||'', eliminadaEn:new Date().toISOString()});
     closeOv('ovLabel');
     toast(`Guía ${col} eliminada ✓`);
   }catch(e){ toast('Error al eliminar: '+e.message,1); }
@@ -2599,9 +2606,14 @@ async function enviarWA(telefono, plantilla, params){
     });
     const data = await resp.json();
     console.log('WA enviado:', JSON.stringify(data));
+    // Si Meta rechaza el mensaje, avisar en pantalla (antes solo quedaba en la consola y nadie se enteraba)
+    if(data && data.error){
+      toast('⚠️ WhatsApp NO se envió ('+plantilla+'): '+(data.error.message||'error de Meta')+(data.error.code?' [código '+data.error.code+']':''),1);
+    }
     return data;
   }catch(e){
     console.log('WA error:', e.message);
+    toast('⚠️ WhatsApp NO se envió ('+plantilla+'): '+e.message,1);
   }
 }
 
