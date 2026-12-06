@@ -1470,7 +1470,7 @@ async function restaurarLeer(inp){
       <b style="color:#15803D;">Se van a crear:</b> ${nuevas.length} guías (${bul} bultos)<br>
       · Los Olivos: ${olvN.length} (${rango(olvN)}) — usuario "${ukO}"<br>
       · Chorrillos: ${chrN.length} (${rango(chrN)})<br>
-      <span style="color:var(--t3);font-size:12px;">Quedan con estado <b>En tránsito</b>, así que no se enviará ningún mensaje automático. Forma de pago y servicio quedan vacíos (el manifiesto no los trae).</span></div>
+      <span style="color:var(--t3);font-size:12px;">${(()=>{const c={};nuevas.forEach(g=>{const k=g.estado+(g.salidaProgramada?' (salida '+g.salidaProgramada+')':'');c[k]=(c[k]||0)+1;});return 'Estado al restaurar: <b>'+Object.entries(c).map(([k,v])=>v+' × '+k).join(' · ')+'</b>.';})()} Las que quedan <b>En tránsito</b> no envían mensaje automático; las que tienen salida programada saldrán ese día.</span></div>
       <div style="max-height:240px;overflow:auto;margin-top:10px;border:1px solid var(--border);border-radius:8px;"><table style="width:100%;font-size:12px;border-collapse:collapse;"><thead><tr style="background:#F1F5F9;"><th style="padding:5px 8px;text-align:left;">Código</th><th style="padding:5px 8px;text-align:left;">Fecha</th><th style="padding:5px 8px;text-align:left;">Remitente</th><th style="padding:5px 8px;text-align:left;">Destino</th><th style="padding:5px 8px;">Cajas</th></tr></thead><tbody>${nuevas.map(g=>`<tr><td style="padding:4px 8px;border-top:1px solid var(--border);font-weight:700;">${(g.userKey||'').toLowerCase()==='chorrillos'?g.cjl:g.col}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${g.fecha}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${(g.rN||'').replace(/</g,'&lt;')}</td><td style="padding:4px 8px;border-top:1px solid var(--border);">${(g.dC||'').replace(/</g,'&lt;')}</td><td style="padding:4px 8px;border-top:1px solid var(--border);text-align:center;">${g.bul}</td></tr>`).join('')}</tbody></table></div>`;
     document.getElementById('rsBtn').style.display=nuevas.length?'':'none';
   }catch(e){ prev.innerHTML=`<span style="color:var(--red);">❌ ${e.message||e}</span>`; rsData=null; document.getElementById('rsBtn').style.display='none'; }
@@ -2750,7 +2750,7 @@ async function enviarWA(telefono, plantilla, params){
         template:{
           name: plantilla,
           language:{code:'es_PE'},
-          components:[{type:'body', parameters: params.map(p=>({type:'text',text:String(p)}))}]
+          components:[{type:'body', parameters: params.map(p=>({type:'text',text:(String(p).replace(/[\r\n\t]+/g,' ; ').replace(/ {4,}/g,'   ').trim()||'—')}))}]   // Meta rechaza (#132018) saltos de línea, tabulaciones, 4+ espacios seguidos o parámetros vacíos
         }
       })
     });
@@ -2782,7 +2782,7 @@ async function enviarWARegistro(g){
       const p = c&&c.peso ? c.peso+' kg' : '';
       const m = (c&&c.alto&&c.largo&&c.ancho) ? `${c.alto}x${c.largo}x${c.ancho} cm` : '';
       return `Caja ${i+1}: ${[p,m].filter(Boolean).join(' | ')}`;
-    }).join('\n');
+    }).join(' ; ');   // Meta no admite saltos de línea dentro de un parámetro de plantilla
   } else {
     const p = g.peso ? g.peso+' kg' : '';
     const m = (g.alto&&g.largo&&g.ancho) ? `${g.alto}x${g.largo}x${g.ancho} cm` : '';
@@ -4469,7 +4469,8 @@ function verificarEstadosAutomaticos(){
   const ahora = new Date();
   guias.forEach(g=>{
     if(g.estado==='Ingresado Tienda Los Olivos'||g.estado==='Ingresado Tienda Chorrillos'){
-      const viernes = proximoViernes(g.fecha||'');
+      let viernes = proximoViernes(g.fecha||'');
+      if(g.salidaProgramada){ const sp=String(g.salidaProgramada).split('/'); if(sp.length===3){ const dsp=new Date(parseInt(sp[2]),parseInt(sp[1])-1,parseInt(sp[0]),8,0,0,0); if(!isNaN(dsp)) viernes=dsp; } }   // guías restauradas: salida fijada a mano
       if(ahora >= viernes){
         const hist = [...(g.historial||[]),{estado:'En tránsito',transportista:'ZOOM',nota:(g.pais==='CO'?'Salida automática Lima → Colombia':'Salida automática Lima → Venezuela'),ts:viernes.toISOString()}];
         updateGuiaFS(g.col,{estado:'En tránsito',historial:hist});
