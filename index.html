@@ -1228,6 +1228,26 @@ function doLogout(){
 }
 
 /* ─── FIREBASE: guardar guía ─── */
+/* Guarda datos de UNA caja leyendo primero la guía actual de la base de datos, así nunca se pisa
+   el número ZOOM (ni otros datos) de las demás cajas, aunque la pantalla tenga una copia vieja. */
+async function actualizarCajaSegura(col, idx, patch, total){
+  const ref = db.collection('guias').doc(col);
+  const cajasNuevas = await db.runTransaction(async tx=>{
+    const snap = await tx.get(ref);
+    const dato = snap.exists ? snap.data() : {};
+    const n = Math.max(parseInt(total)||1, parseInt(dato.bul)||1, (dato.cajas||[]).length, idx+1);
+    const cajas = Array.from({length:n}, (_,i)=>({...((dato.cajas||[])[i]||{})}));
+    cajas[idx] = {...cajas[idx], ...patch};
+    tx.update(ref,{cajas});
+    return cajas;
+  });
+  // sincronizar copias locales
+  const gi = guias.findIndex(x=>x.col===col);
+  if(gi>=0) guias[gi].cajas = cajasNuevas;
+  if(typeof ag!=='undefined' && ag && ag.col===col) ag.cajas = cajasNuevas;
+  return cajasNuevas;
+}
+
 async function saveGuiaFS(g){
   try{
     await db.collection('guias').doc(g.col).set(g);
@@ -2070,14 +2090,8 @@ async function guardarCajaData(){
   const ancho = document.getElementById('editCajaAncho').value.trim();
   const dims = (alto&&largo&&ancho) ? `${alto}×${largo}×${ancho} cm` : '—';
 
-  if(!ag.cajas) ag.cajas = Array.from({length:parseInt(ag.bul)||1},()=>({peso:ag.peso,dims:ag.dims}));
-  ag.cajas[idx] = {peso, alto, largo, ancho, dims};
-
   try{
-    await updateGuiaFS(ag.col, {cajas: ag.cajas});
-    // Actualizar en array local también
-    const gi = guias.findIndex(x=>x.col===ag.col);
-    if(gi>=0) guias[gi].cajas = ag.cajas;
+    await actualizarCajaSegura(ag.col, idx, {peso, alto, largo, ancho, dims}, parseInt(ag.bul)||1);   // conserva guiaZoom de la caja
     renderBox(ag, idx);
     toast(`✅ Caja ${idx+1} actualizada — Peso: ${peso} kg · Medidas: ${dims}`);
   }catch(e){ toast('Error al guardar: '+e.message,1); }
@@ -2728,8 +2742,17 @@ const WA_CFG = {
   telChorrillos: '51903245854',
 };
 
+/* ⛔ INTERRUPTOR DE EMERGENCIA: mientras sea true NO se envía el mensaje de SALIDA (ni automático ni manual).
+   Para volver a activar el envío, cambiar a false y volver a subir el archivo. */
+const WA_PAUSADO = true;                 // true = el mensaje de SALIDA está en pausa (registro y ZOOM siguen funcionando)
+const WA_PLANTILLAS_PAUSADAS = ['salida_envio'];
+let _waAvisoPausa = false;
 async function enviarWA(telefono, plantilla, params){
   if(!telefono) return;
+  if(WA_PAUSADO && WA_PLANTILLAS_PAUSADAS.includes(plantilla)){
+    if(!_waAvisoPausa){ _waAvisoPausa=true; toast('⏸️ Mensaje de SALIDA en pausa: no se enviará por ahora (registro y ZOOM siguen activos)',1); setTimeout(()=>{_waAvisoPausa=false;},60000); }
+    return {error:{code:'PAUSADO',message:'Envío de WhatsApp pausado'}};
+  }
   const num = telefono.replace(/\D/g,'');
   let to;
   if(num.startsWith('51') || num.startsWith('58') || num.startsWith('57')){
@@ -2805,11 +2828,41 @@ async function enviarWASalida(g){
   if(!tel) return;
   const esCJL = (g.userKey||'').toLowerCase()==='chorrillos';
   const telTienda = esCJL ? WA_CFG.telChorrillos : WA_CFG.telOlivos;
-  await enviarWA(tel, 'salida_envio', [
+  return await enviarWA(tel, 'salida_envio', [
     g.rN||'Cliente',
     g.col||g.cjl||'',
     telTienda.replace('51','')
   ]);
+}
+
+/* Envía el mensaje de salida y deja constancia en la guía (waSalida) para no repetirlo nunca por error */
+async function enviarSalidaRegistrando(g){
+  let r=null;
+  for(let intento=0; intento<3; intento++){
+    r = await enviarWASalida(g);
+    const lim = r && r.error && (r.error.code===130429 || r.error.code===131056 || r.error.code===80007);
+    if(!lim) break;
+    await new Promise(res=>setTimeout(res, 20000));   // límite de velocidad de Meta: esperar y reintentar
+  }
+  const ok = !!(r && !r.error && r.messages);
+  try{
+    await db.collection('guias').doc(g.col).update({waSalida: ok
+      ? {estado:'ok', ts:Date.now()}
+      : {estado:'error', ts:Date.now(), msg:String((r&&r.error&&r.error.message)||'sin respuesta').slice(0,200)}});
+    g.waSalida = ok?{estado:'ok'}:{estado:'error'};
+  }catch(e){}
+  return r;
+}
+let _salidaCola=[], _salidaCorriendo=false;
+const _salidaVistas=new Set();
+async function procesarColaSalida(){
+  if(_salidaCorriendo) return; _salidaCorriendo=true;
+  while(_salidaCola.length){
+    const g=_salidaCola.shift();
+    await enviarSalidaRegistrando(g);
+    await new Promise(r=>setTimeout(r,1500));   // un mensaje cada 1,5 s para no pasar el límite de Meta
+  }
+  _salidaCorriendo=false;
 }
 
 // Mensaje 3: Cuando se asigna guía ZOOM (selección múltiple)
@@ -3666,11 +3719,7 @@ async function enviarAZoom(){
         const gi = guias.findIndex(x=>x.col===ag.col);
         if(totalCajas > 1){
           // Guardar en cajas[idx].guiaZoom
-          if(!ag.cajas) ag.cajas = Array.from({length:totalCajas},()=>({}));
-          ag.cajas[currentBoxIdx] = ag.cajas[currentBoxIdx] || {};
-          ag.cajas[currentBoxIdx].guiaZoom = String(zoomGuiaNumero);
-          await updateGuiaFS(ag.col, {cajas: ag.cajas});
-          if(gi>=0) guias[gi].cajas = ag.cajas;
+          await actualizarCajaSegura(ag.col, currentBoxIdx, {guiaZoom: String(zoomGuiaNumero)}, totalCajas);
         } else {
           // Guía de 1 sola caja — guardar en raíz como antes
           await updateGuiaFS(ag.col, {guiaZoom: String(zoomGuiaNumero)});
@@ -4470,17 +4519,33 @@ function verificarEstadosAutomaticos(){
   guias.forEach(g=>{
     if(g.estado==='Ingresado Tienda Los Olivos'||g.estado==='Ingresado Tienda Chorrillos'){
       let viernes = proximoViernes(g.fecha||'');
-      if(g.salidaProgramada){ const sp=String(g.salidaProgramada).split('/'); if(sp.length===3){ const dsp=new Date(parseInt(sp[2]),parseInt(sp[1])-1,parseInt(sp[0]),8,0,0,0); if(!isNaN(dsp)) viernes=dsp; } }   // guías restauradas: salida fijada a mano
+      if(g.salidaProgramada){ const sp=String(g.salidaProgramada).split('/'); if(sp.length===3){ const dsp=new Date(parseInt(sp[2]),parseInt(sp[1])-1,parseInt(sp[0]),8,0,0,0); if(!isNaN(dsp)) viernes=dsp; } }
       if(ahora >= viernes){
-        const hist = [...(g.historial||[]),{estado:'En tránsito',transportista:'ZOOM',nota:(g.pais==='CO'?'Salida automática Lima → Colombia':'Salida automática Lima → Venezuela'),ts:viernes.toISOString()}];
-        updateGuiaFS(g.col,{estado:'En tránsito',historial:hist});
-        g.estado='En tránsito';
-        g.historial=hist;
-        // Enviar mensaje WhatsApp de salida
-        enviarWASalida(g);
+        if(_salidaVistas.has(g.col)) return;      // este dispositivo ya la está procesando
+        _salidaVistas.add(g.col);
+        reclamarSalida(g, viernes);
       }
     }
   });
+}
+/* Cambia el estado con una transacción: si dos dispositivos lo intentan a la vez, solo UNO lo logra
+   y solo ese envía el mensaje. Así el cliente recibe un único mensaje por guía. */
+async function reclamarSalida(g, viernes){
+  const ref = db.collection('guias').doc(g.col);
+  try{
+    const ganada = await db.runTransaction(async tx=>{
+      const snap = await tx.get(ref);
+      const d = snap.exists ? snap.data() : null;
+      if(!d || !(d.estado==='Ingresado Tienda Los Olivos'||d.estado==='Ingresado Tienda Chorrillos')) return false;
+      const hist = [...(d.historial||[]),{estado:'En tránsito',transportista:'ZOOM',nota:(d.pais==='CO'?'Salida automática Lima → Colombia':'Salida automática Lima → Venezuela'),ts:viernes.toISOString()}];
+      tx.update(ref,{estado:'En tránsito',historial:hist,waSalida:{estado:'pendiente',ts:Date.now()}});
+      return {hist, d};
+    });
+    if(ganada){
+      g.estado='En tránsito'; g.historial=ganada.hist;
+      if(!ganada.d.waSalida || ganada.d.waSalida.estado!=='ok'){ _salidaCola.push({...ganada.d, col:g.col}); procesarColaSalida(); }
+    }
+  }catch(e){ _salidaVistas.delete(g.col); console.log('reclamarSalida error', g.col, e.message); }
 }
 
 // Mensaje 3 masivo: Notificar ZOOM a guías seleccionadas
@@ -4506,9 +4571,10 @@ async function reenviarWARegistroMasivo(){
 async function enviarWASalidaUna(col){
   const g=guias.find(x=>x.col===col); if(!g) return;
   if(!g.rT) return toast('Esta guía no tiene teléfono del remitente',1);
-  if(!confirm(`¿Enviar el mensaje de salida de ${g.col||g.cjl} a ${g.rN} (${g.rT})?`)) return;
+  const ya=(g.waSalida&&g.waSalida.estado==='ok')?'\n\n⚠️ Esta guía YA recibió el mensaje de salida. ¿Enviarlo otra vez?':'';
+  if(!confirm(`¿Enviar el mensaje de salida de ${g.col||g.cjl} a ${g.rN} (${g.rT})?${ya}`)) return;
   toast('📱 Enviando mensaje de salida...');
-  const r=await enviarWASalida(g);
+  const r=await enviarSalidaRegistrando(g);
   if(r && !r.error) toast('✅ Mensaje de salida enviado');
 }
 async function enviarWASalidaMasivo(){
@@ -4518,15 +4584,19 @@ async function enviarWASalidaMasivo(){
   const enviar=selGuias.filter(g=>g.rT);
   if(selGuias.length-enviar.length>0) toast(`⚠️ ${selGuias.length-enviar.length} guía(s) sin teléfono — se omitirán`,1);
   if(!enviar.length) return toast('No hay guías con teléfono para notificar',1);
-  if(!confirm(`¿Enviar el mensaje de salida a ${enviar.length} cliente(s)?`)) return;
-  toast(`📱 Enviando ${enviar.length} mensajes de salida...`);
+  const yaEnv=enviar.filter(g=>g.waSalida&&g.waSalida.estado==='ok');
+  if(yaEnv.length && !confirm(`⚠️ ${yaEnv.length} de estas guías YA recibieron el mensaje de salida.\n\nAceptar = enviar SOLO a las ${enviar.length-yaEnv.length} que no lo recibieron.\nCancelar = no enviar nada.`)) return;
+  const lista=enviar.filter(g=>!(g.waSalida&&g.waSalida.estado==='ok'));
+  if(!lista.length) return toast('Todas ya recibieron el mensaje de salida',1);
+  if(!yaEnv.length && !confirm(`¿Enviar el mensaje de salida a ${lista.length} cliente(s)?`)) return;
+  toast(`📱 Enviando ${lista.length} mensajes de salida...`);
   let ok=0;
-  for(const g of enviar){
-    const r=await enviarWASalida(g);
+  for(const g of lista){
+    const r=await enviarSalidaRegistrando(g);
     if(r && !r.error) ok++;
-    await new Promise(r=>setTimeout(r,500));
+    await new Promise(r=>setTimeout(r,1500));
   }
-  toast(`✅ ${ok} de ${enviar.length} mensajes de salida enviados`);
+  toast(`✅ ${ok} de ${lista.length} mensajes de salida enviados`);
   deselAll();
 }
 
@@ -4581,11 +4651,7 @@ async function guardarZoomManual(){
     const totalCajas = parseInt(ag.bul)||1;
     const gi = guias.findIndex(x=>x.col===ag.col);
     if(totalCajas > 1){
-      if(!ag.cajas) ag.cajas = Array.from({length:totalCajas},()=>({}));
-      ag.cajas[currentBoxIdx] = ag.cajas[currentBoxIdx] || {};
-      ag.cajas[currentBoxIdx].guiaZoom = String(num);
-      await updateGuiaFS(ag.col, {cajas: ag.cajas});
-      if(gi>=0) guias[gi].cajas = ag.cajas;
+      await actualizarCajaSegura(ag.col, currentBoxIdx, {guiaZoom: String(num)}, totalCajas);
     } else {
       await updateGuiaFS(ag.col, {guiaZoom: String(num)});
       if(gi>=0) guias[gi].guiaZoom = String(num);
