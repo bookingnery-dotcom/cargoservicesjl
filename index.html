@@ -4714,6 +4714,7 @@ async function zoomTrackActualizar(){
 
 /* Etiqueta de estado en la lista de guías: muestra lo que ZOOM ya reporta (En oficina destino / Disponible para retiro / Entregado) */
 function etiquetaEstadoLista(g){
+  const stBdg={'Recogido':'bnv','En almacén':'bnv','En tránsito':'bbl','En reparto':'bam','Entregado':'bgr','Con incidencia':'brd','Ingresado Tienda Los Olivos':'bnv','Ingresado Tienda Chorrillos':'bnv','En aduana':'bam','Liberado de aduana':'bnv','En espera de enlace':'bam'};
   const est=g.estado||'En tránsito';
   const base=`<span class="bdg ${stBdg[est]||'bbl'}" style="font-size:12px;padding:3px 11px;">${est.startsWith('Ingresado Tienda')?'En tránsito':est}</span>`;
   try{
