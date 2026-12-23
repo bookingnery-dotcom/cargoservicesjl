@@ -1,0 +1,2 @@
+[functions."zoom-tracking-sync"]
+  schedule = "0 */2 * * *"
