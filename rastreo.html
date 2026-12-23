@@ -167,6 +167,45 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 .footer-brand em{color:var(--amber);font-style:normal;}
 .footer-copy{font-size:11.5px;color:rgba(255,255,255,.35);}
 .footer-wa{display:flex;justify-content:center;gap:10px;margin-top:12px;}
+
+
+.zml-wrap{margin-top:10px;display:flex;flex-direction:column;gap:12px;}
+.zml{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
+.zml-h{font-size:11px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+.zi{display:flex;align-items:flex-start;gap:9px;padding:5px 0;font-size:12.5px;color:var(--navy);}
+.zi+.zi{border-top:1px dashed var(--border);}
+.zi .zd{flex-shrink:0;width:20px;text-align:center;}
+.zi .zt{flex:1;font-weight:600;line-height:1.3;}
+.zi .zf{flex-shrink:0;font-size:11.5px;color:var(--gray);font-weight:600;}
+.zi.now .zt{color:var(--blue);font-weight:800;}
+
+/* ── DISEÑO NUEVO: barra de progreso, pasos más limpios, móvil ── */
+.stepper{background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--sh);padding:20px 12px 16px;margin:-6px 0 20px;}
+.stp-route{display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;font-weight:700;color:var(--navy);margin-bottom:18px;flex-wrap:wrap;}
+.stp-route span.ar{color:var(--blue2);font-weight:800;}
+.stp-row{display:flex;align-items:flex-start;}
+.stp{flex:1;text-align:center;position:relative;min-width:0;}
+.stp::before{content:'';position:absolute;top:13px;left:-50%;width:100%;height:3px;background:var(--border);z-index:0;}
+.stp:first-child::before{display:none;}
+.stp.done::before,.stp.active::before{background:var(--green);}
+.stp-dot{width:28px;height:28px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;position:relative;z-index:1;background:#fff;border:2px solid var(--border);color:var(--gray);}
+.stp.done .stp-dot{background:var(--green);border-color:var(--green);color:#fff;}
+.stp.active .stp-dot{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 0 0 5px rgba(29,95,168,.15);}
+.stp-lb{font-size:10.5px;font-weight:700;color:var(--gray);margin-top:7px;line-height:1.2;padding:0 2px;}
+.stp.done .stp-lb{color:#065F46;} .stp.active .stp-lb{color:var(--blue);}
+.zbox{display:inline-flex;align-items:center;gap:6px;margin:6px 6px 0 0;padding:5px 11px;border-radius:99px;background:var(--sky);border:1px solid #cfe2f8;font-size:12px;color:var(--navy);}
+.zbox b{font-weight:800;color:var(--blue);}
+.tl-item.done .tl-info strong{color:var(--navy);}
+@media(max-width:520px){
+  .nav{height:auto;padding-top:10px;padding-bottom:10px;gap:8px;}
+  .nav-sub{display:none;}
+  .nav-name{font-size:14px;}
+  .wa-btn{padding:7px 9px;font-size:11px;}
+  .nav-wa{flex-direction:column;gap:5px;}
+  .srow{flex-direction:column;}
+  .sbtn{width:100%;justify-content:center;}
+  .stp-lb{font-size:9.5px;}
+}
 </style>
 </head>
 <body>
@@ -185,11 +224,11 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
   <div class="nav-wa">
     <a class="wa-btn" href="https://wa.me/51902567044" target="_blank">
       <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-      902 567 044
+      Los Olivos · 902 567 044
     </a>
     <a class="wa-btn" href="https://wa.me/51903245854" target="_blank">
       <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-      903 245 854
+      Chorrillos · 903 245 854
     </a>
   </div>
 </nav>
@@ -229,6 +268,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 
     <!-- STATUS BANNER -->
     <div id="stBanner" class="stbanner"></div>
+    <div id="stepper" class="stepper" style="display:none;"></div>
 
     <!-- ADMIN PANEL (operadores) -->
     <div class="admin-bar" id="adminBar" style="display:none;">
@@ -304,11 +344,11 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
       <div class="cs-btns">
         <button class="csbtn csbtn-wa" id="waBtn1">
           <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          902 567 044
+          Los Olivos · 902 567 044
         </button>
         <button class="csbtn csbtn-wa" id="waBtn2">
           <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-          903 245 854
+          Chorrillos · 903 245 854
         </button>
       </div>
     </div>
@@ -322,11 +362,11 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
   <div class="footer-wa">
     <a class="wa-btn" href="https://wa.me/51902567044" target="_blank">
       <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-      902 567 044
+      Los Olivos · 902 567 044
     </a>
     <a class="wa-btn" href="https://wa.me/51903245854" target="_blank">
       <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-      903 245 854
+      Chorrillos · 903 245 854
     </a>
   </div>
   <div class="footer-copy" style="margin-top:10px;">© 2025 Cargo Services JL · Todos los derechos reservados</div>
@@ -461,6 +501,7 @@ function render(g){
     <div class="stb-val">${cfg.label}</div>
     <div class="stb-date">Actualizado: ${g.fecha} ${g.hora||''}</div></div>`;
 
+  document.getElementById('stepper').innerHTML=buildStepper(g); document.getElementById('stepper').style.display='block';
   const isAdmin=sessionStorage.getItem('csjl_admin')==='1';
   document.getElementById('adminBar').style.display=isAdmin?'flex':'none';
   if(isAdmin){
@@ -549,6 +590,23 @@ function getCfg(e,g){
   return SC_VE[e] ? {...base,...SC_VE[e]} : base;
 }
 
+
+// ─── BARRA DE PROGRESO (resumen visual; el detalle está en el historial) ───
+function buildStepper(g){
+  const corto={'En tránsito':'En vuelo','En aduana':'Aduanas','Liberado de aduana':'Liberado','En espera de enlace':'Enlace','En reparto':'En reparto','Entregado':'Entregado'};
+  const pasos=getSTEPS(g).filter(s=>s.key!=='mizoom');
+  const keys=pasos.map(s=>s.key);
+  let cur=keys.indexOf(g.estado||'En tránsito'); if(cur<0) cur=(/Ingresado Tienda/.test(g.estado||'')?0:1);
+  (g.historial||[]).forEach(h=>{const k=keys.indexOf(h.estado); if(k>cur) cur=k;});
+  const dest=g.dC||(g.pais==='CO'?'Colombia':'Venezuela');
+  const fila=pasos.map((s,i)=>{
+    const cls=i<cur?'done':i===cur?'active':'pending';
+    const lb=i===0?'Tienda':(corto[s.key]||s.key);
+    return `<div class="stp ${cls}"><div class="stp-dot">${i<cur?'✓':(i+1)}</div><div class="stp-lb">${lb}</div></div>`;
+  }).join('');
+  return `<div class="stp-route"><span>${g.rC||'Lima'}</span><span class="ar">✈ ➜</span><span>${dest}</span></div><div class="stp-row">${fila}</div>`;
+}
+
 // ─── TIMELINE STEPS ───
 function getSTEPS(g){
   // La tienda se toma de quién creó la guía (antes se miraba el código CJL, que toda guía tiene, y siempre salía Chorrillos)
@@ -573,7 +631,7 @@ function getSTEPS(g){
     {key:'En tránsito', icon:'✈️', label:'Volando Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
     {key:'En aduana',   icon:'📋', label:'En aduanas Venezuela', sub:(g)=>`Venezuela`},
     {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduanas Venezuela', sub:(g)=>`Venezuela`},
-    {key:'En reparto',  icon:'🛵', label:'En reparto a través de ZOOM', sub:(g)=>`${g.dC}`+zoomResumenCliente(g)},
+    {key:'En reparto',  icon:'🛵', label:'En reparto a través de ZOOM', sub:(g)=>`${g.dC}`+(((parseInt(g.bul)||1)>1)?zoomResumenCliente(g):'')},
     {key:'Entregado',   icon:'✅', label:'Entregado', sub:(g)=>`${g.dC}`},
   ];
 }
@@ -592,20 +650,31 @@ function buildTimeline(g){
   const ingresoZoom = zoomIngreso(g);
   const visibles=STEPS.filter(s=> s.key==='mizoom' ? !!ingresoZoom : ORDER.indexOf(s.key)<=alcanzado);
 
+  const _cajasZ=zoomCajas(g), _unaCaja=(parseInt(g.bul)||1)===1 && _cajasZ.length===1 && g.pais!=='CO';
+  const _hitos=_unaCaja?zoomHitos(_cajasZ[0]).filter(m=>!(m.fin && estado==='Entregado')):[];
   return visibles.map((s,i)=>{
     const si=ORDER.indexOf(s.key);
     let cls='pending', badge='', timeInfo='Pendiente';
+    if(s.key==='En reparto' && _hitos.length){
+      // Continuación normal del historial: un paso por cada movimiento de ZOOM
+      const esAct = si===curIdx;
+      return _hitos.map((m,k)=>{
+        const ultimo = k===_hitos.length-1;
+        const c = (esAct&&ultimo)?'active':'done';
+        return `<div class="tl-item ${c}"><div class="tl-dot">${m.ic}</div><div class="tl-info"><strong>${m.txt}</strong><p>${k===0?'ZOOM · '+(g.dC||''):'ZOOM'}</p><div class="tl-time">${fmtF(m.f)}</div>${c==='active'?'<span class="tl-badge tb-active">Estado actual</span>':''}</div></div>`;
+      }).join('');
+    }
     if(s.key==='mizoom'){
       // Es un registro (no un estado): siempre queda como completado
       const act = curIdx<=0;   // si la guía aún está "Ingresado a tienda", este es el último paso alcanzado
       return `<div class="tl-item ${act?'active':'done'}">
         <div class="tl-dot">${s.icon}</div>
-        <div class="tl-info"><strong>${s.label}</strong><p>${s.sub(g)}</p>${act?'<span class="tl-badge tb-active">Estado actual</span>':'<span class="tl-badge tb-done">Completado</span>'}</div>
+        <div class="tl-info"><strong>${s.label}</strong><p>${s.sub(g)}</p>${act?'<span class="tl-badge tb-active">Estado actual</span>':''}</div>
       </div>`;
     }
 
-    if(si===0 && ingresoZoom && curIdx<=0){cls='done';badge=`<span class="tl-badge tb-done">Completado</span>`;}
-    else if(si<curIdx){cls='done';badge=`<span class="tl-badge tb-done">Completado</span>`;}
+    if(si===0 && ingresoZoom && curIdx<=0){cls='done';}
+    else if(si<curIdx){cls='done';}
     else if(si===curIdx){cls='active';badge=`<span class="tl-badge tb-active">Estado actual</span>`;timeInfo='Estado actual';}
 
     // Find matching historial entry
@@ -620,7 +689,7 @@ function buildTimeline(g){
       transNote+=`<div class="trans-note" style="margin-top:4px;background:#FEF3C7;color:#92400E;">📝 ${hist.nota}</div>`;
     }
 
-    const timeStr = hist ? `${hist.fecha} ${hist.hora}` : (si===0?`${g.fecha} ${g.hora||''}`:'');
+    const timeStr = hist ? `${hist.fecha} ${hist.hora}` : '';
 
     return `<div class="tl-item ${cls}">
       <div class="tl-dot">${cls==='pending'?'○':s.icon}</div>
@@ -662,14 +731,47 @@ function zoomGrupo(nivel){
 }
 // Fecha del último evento que corresponde al nivel actual de la caja
 function zoomFechaNivel(c){ const ev=(c.eventos||[]).filter(e=>e.l===c.nivel||(c.nivel===3&&e.l===3)); const u=ev.length?ev[ev.length-1]:(c.eventos||[]).slice(-1)[0]; return u?fmtF(u.f):''; }
-// Resumen para el cliente: una línea por caja (si hay varias) o una sola línea
+// Hitos de ZOOM para el cliente, por caja (textos propios; el detalle técnico completo solo lo ve el equipo en el sistema)
+function zoomEtiqueta(d){
+  const t=String(d||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+  if(/NO ENTREGAD|DEVUEL|RECHAZ|INCIDENC/.test(t)) return {ic:'⚠️',txt:'Con incidencia: consultar con su tienda de envío'};
+  if(/ENTREGADO/.test(t)) return {ic:'✅',txt:'Entregado',fin:1};
+  if(/DISPONIBLE PARA|RETIRO/.test(t)) return {ic:'📍',txt:'Disponible para retiro en taquilla'};
+  if(/TAQUILLA/.test(t)) return {ic:'🏢',txt:'En oficina de destino'};
+  if(/RESGUARDO|ESPERA DE ENLACE|TRANSBORDO/.test(t)) return {ic:'🔁',txt:'En transbordo · en resguardo en almacén de la sucursal, en espera de enlace'};
+  if(/PROCESADO EN ORIGEN/.test(t)) return {ic:'🏭',txt:'Recibido en almacén principal de ZOOM (La Urbina) para despacho'};
+  if(/TRANSITO|DESPACHADO|SUCURSAL DE DESTINO/.test(t)) return {ic:'🚚',txt:'En tránsito a su destino'};
+  const x=String(d||'').trim().toLowerCase(); return {ic:'📋',txt:x.charAt(0).toUpperCase()+x.slice(1)};
+}
+function zoomHitos(c){
+  const rango=t=>t==='Entregado'?6:t==='Disponible para retiro en taquilla'?5:t==='En oficina de destino'?4:0;
+  const out=[]; let maxFin=0;
+  (c.eventos||[]).filter(e=>e.l!==1).forEach(e=>{      // el ingreso a miZOOM ya sale como paso aparte
+    const m=zoomEtiqueta(e.d);
+    const r=rango(m.txt);
+    if(maxFin>=4 && r<maxFin && !/incidencia/i.test(m.txt)) return;   // ya llegó a la oficina: no se muestran pasos anteriores (ej. un último "recibido en taquilla")
+    if(out.length && out[out.length-1].txt===m.txt) return;            // mismo estatus seguido: se muestra una sola vez
+    if(r>maxFin) maxFin=r;
+    out.push({...m,f:e.f});
+  });
+  // Versión resumida: "En tránsito" una sola vez (con la fecha de su último movimiento) y "En oficina de destino" se junta con "Disponible para retiro"
+  const T='En tránsito a su destino';
+  const ult=out.filter(m=>m.txt===T).map(m=>m.f).sort().pop();
+  let visto=false;
+  const res=out.filter(m=>{
+    if(m.txt===T){ if(visto) return false; visto=true; m.f=ult; }
+    if(m.txt==='En oficina de destino' && out.some(x=>x.txt==='Disponible para retiro en taquilla'||x.txt==='Entregado')) return false;
+    return true;
+  });
+  return res;
+}
 function zoomResumenCliente(g){
   if(g.pais==='CO') return '';
-  const cs=zoomCajas(g).filter(c=>zoomGrupo(c.nivel));
-  if(!cs.length) return '';
   const total=parseInt(g.bul)||1;
-  return cs.map(c=>{ const gr=zoomGrupo(c.nivel); const f=zoomFechaNivel(c);
-    return `<div style="margin-top:3px;font-size:12px;color:var(--t2);">${gr.ic} ${total>1?`<strong>Caja ${c.n}:</strong> `:''}${gr.txt}${f?` · ${f}`:''}</div>`; }).join('');
+  const cs=zoomCajas(g).map(c=>({c,h:zoomHitos(c)})).filter(x=>x.h.length);
+  if(!cs.length) return '';
+  return `<div class="zml-wrap">`+cs.map(({c,h})=>`<div class="zml">${total>1?`<div class="zml-h">📦 Caja ${c.n} de ${total}</div>`:''}`+
+    h.map((m,i)=>`<div class="zi ${i===h.length-1?'now':''}"><span class="zd">${m.ic}</span><span class="zt">${m.txt}</span><span class="zf">${fmtF(m.f)}</span></div>`).join('')+`</div>`).join('')+`</div>`;
 }
 // Primer evento "Ingresado a través del portal miZOOM" (guía ZOOM creada en la tienda de origen)
 function zoomIngreso(g){
