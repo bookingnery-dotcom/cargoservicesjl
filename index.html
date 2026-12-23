@@ -569,7 +569,7 @@ tbody tr:hover{background:#FAFCFF;}
           <hr class="dvd">
           <div class="stitle"><span class="dot"></span>Datos del envío</div>
           <div class="g g4">
-            <div class="fi ni"><label>Servicio</label><div class="fi-w"><select id="gSrv"><option>Estándar</option><option>Express</option><option>Económico</option><option>Frágil</option><option>Refrigerado</option></select></div></div>
+            <div class="fi ni" style="display:none;"><label>Servicio</label><div class="fi-w"><select id="gSrv"><option>Estándar</option><option>Express</option><option>Económico</option><option>Frágil</option><option>Refrigerado</option></select></div></div>
             <div class="fi ni"><label>Peso (kg)</label><div class="fi-w"><input id="gPeso" type="number" placeholder="0.00" step="0.01"></div></div>
             <div class="fi ni"><label>N° de cajas</label><div class="fi-w"><input id="gBul" type="number" value="1" min="1"></div></div>
             <div class="fi ni"><label>Forma de pago</label><div class="fi-w"><select id="gPago"><option>Contado</option><option>Crédito</option><option>Contra entrega</option></select></div></div>
@@ -644,7 +644,7 @@ tbody tr:hover{background:#FAFCFF;}
           <table>
             <thead><tr>
               <th style="width:36px;"><input type="checkbox" id="chkAll" onclick="toggleAll(this)" style="cursor:pointer;width:15px;height:15px;"></th>
-              <th>#</th><th>Fecha</th><th>Correlativo</th><th>Remitente</th><th>Destinatario</th><th>Ruta</th><th>Servicio</th><th>Peso</th><th>Estado</th><th>Acciones</th>
+              <th>#</th><th>Fecha</th><th>Correlativo</th><th>Remitente</th><th>Destinatario</th><th>Ruta</th><th>Cajas</th><th>Peso</th><th>Estado</th><th>Acciones</th>
             </tr></thead>
             <tbody id="rTbody"></tbody>
           </table>
@@ -4096,11 +4096,11 @@ function renderReg(){
       <td><strong>${g.rN}</strong></td>
       <td>${g.dN}</td>
       <td><span style="color:var(--t2);">${g.rC}</span> <span style="color:var(--t3);">→</span> <span style="color:var(--blue);font-weight:600;">${g.dC}</span></td>
-      <td><span class="bdg bgr">${g.srv}</span></td>
+      <td style="text-align:center;font-weight:700;">${g.bul||1}</td>
       <td>${g.peso} <small>kg</small></td>
-      <td onclick="event.stopPropagation()"><span class="bdg ${stBdg[g.estado||'En tránsito']||'bbl'}">${(g.estado||'En tránsito').startsWith('Ingresado Tienda') ? 'En tránsito' : g.estado||'En tránsito'}</span></td>
+      <td onclick="event.stopPropagation()">${etiquetaEstadoLista(g)}</td>
       <td onclick="event.stopPropagation()" style="position:relative;">
-        <button class="btn bg xs" onclick="toggleMenu('${g.col}',event)" style="font-size:18px;padding:2px 8px;line-height:1;">⋮</button>
+        <button class="btn bg xs" onclick="toggleMenu('${g.col}',event)" style="font-size:12.5px;font-weight:700;padding:6px 16px;line-height:1.2;color:var(--blue);border:1.5px solid var(--blue);background:#fff;border-radius:8px;">Ver</button>
         <div id="menu_${g.col}" style="display:none;position:absolute;right:0;top:100%;background:#fff;border:1.5px solid var(--border);border-radius:10px;box-shadow:var(--sh2);z-index:999;min-width:200px;overflow:hidden;">
           <div onclick="verG('${g.col}');closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--blue3)'" onmouseout="this.style.background='#fff'">🏷️ Ver etiqueta Cargo JL</div>
           ${(g.pais!=='CO' && (g.guiaZoom || (g.cajas||[]).some(c=>c&&c.guiaZoom))) ? `<div onclick="verZoomTrack('${g.col}');closeAllMenus()" style="padding:10px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px;" onmouseover="this.style.background='var(--blue3)'" onmouseout="this.style.background='#fff'">🛰️ Seguimiento ZOOM (detalle)</div>` : ''}
@@ -4709,6 +4709,35 @@ async function zoomTrackActualizar(){
   }catch(e){ toast('⚠️ No se pudo consultar: '+e.message,1); }
   b.disabled=false; b.textContent='🔄 Actualizar ahora';
   setTimeout(zoomTrackPintar,1200);   // la guía se refresca sola desde Firestore
+}
+
+
+/* Etiqueta de estado en la lista de guías: muestra lo que ZOOM ya reporta (En oficina destino / Disponible para retiro / Entregado) */
+function etiquetaEstadoLista(g){
+  const est=g.estado||'En tránsito';
+  const base=`<span class="bdg ${stBdg[est]||'bbl'}" style="font-size:12px;padding:3px 11px;">${est.startsWith('Ingresado Tienda')?'En tránsito':est}</span>`;
+  try{
+    if(g.pais==='CO'||est.startsWith('Ingresado Tienda')) return base;
+    const cs=(g.zoomTrack&&g.zoomTrack.cajas)||[];
+    if(!cs.length) return base;
+    const total=Math.max(parseInt(g.bul)||1,cs.length);
+    const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+    // nivel de cada caja para la lista: 3=en tránsito, 4=en oficina, 5=disponible para retiro, 6=entregado
+    const niv=c=>{ if(c.nivel>=5) return 6; if(c.nivel===4) return (c.eventos||[]).some(e=>/DISPONIBLE PARA|RETIRO/.test(norm(e.d)))?5:4; return 3; };
+    const ns=cs.map(niv);
+    const min=cs.length<total?3:Math.min(...ns), max=Math.max(...ns);
+    const et={4:['En oficina destino','bbl'],5:['Disponible para retiro','bam'],6:['Entregado','bgr']};
+    if(min>=4){
+      const ent=ns.filter(n=>n===6).length;
+      const nota=(total>1&&min<max&&ent)?`<div style="font-size:10.5px;color:var(--t3);margin-top:2px;">${ent} de ${total} entregadas</div>`:'';
+      return `<span class="bdg ${et[min][1]}" style="font-size:12px;padding:3px 11px;">${et[min][0]}</span>${nota}`;
+    }
+    if(max>=4 && total>1){
+      const k=ns.filter(n=>n>=4).length;
+      return base+`<div style="font-size:10.5px;color:var(--t3);margin-top:2px;">${k} de ${total} cajas ya en oficina</div>`;
+    }
+  }catch(e){}
+  return base;
 }
 
 function closeOv(id){document.getElementById(id).classList.remove('show');}
