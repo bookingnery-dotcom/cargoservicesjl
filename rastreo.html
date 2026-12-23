@@ -296,18 +296,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
       </div>
     </div>
 
-    <!-- TRACKING ZOOM -->
-    <div class="tlcard" id="zoomTrackCard" style="display:none;">
-      <div class="tlhead" style="background:linear-gradient(135deg,#1565C0,#1976D2);">
-        <h4 style="color:#fff;">✈️ Tracking ZOOM Venezuela</h4>
-        <span id="zoomGuiaNum" style="color:#90CAF9;font-size:12px;"></span>
-      </div>
-      <div class="tlbody">
-        <div id="zoomTrackStatus" style="text-align:center;padding:20px;color:#666;">🔄 Consultando tracking ZOOM...</div>
-        <div id="zoomTrackList"></div>
-      </div>
-    </div>
-
     <div class="cstrip">
       <div class="cs-left">
         <h4>¿Consultas sobre tu envío?</h4>
@@ -519,16 +507,6 @@ function render(g){
 
   document.getElementById('tlList').innerHTML=buildTimeline(g);
 
-  // Cargar tracking ZOOM si tiene número asignado
-  const guiaZoomNum = obtenerGuiaZoom(g);
-  if(guiaZoomNum && g.pais!=='CO'){
-    document.getElementById('zoomTrackCard').style.display='block';
-    document.getElementById('zoomGuiaNum').textContent = '✈️ Guía ZOOM: ' + guiaZoomNum;
-    cargarTrackingZoom(guiaZoomNum);
-  } else {
-    document.getElementById('zoomTrackCard').style.display='none';
-  }
-
   const msg=encodeURIComponent(`Hola Cargo Services JL, consulto sobre mi guía *${g.col}* / *${g.cjl}* de ${g.rC} hacia ${g.dC}. Estado: ${g.estado||'En tránsito'}`);
   document.getElementById('waBtn1').onclick=()=>window.open(`https://wa.me/${WA1}?text=${msg}`,'_blank');
   document.getElementById('waBtn2').onclick=()=>window.open(`https://wa.me/${WA2}?text=${msg}`,'_blank');
@@ -591,10 +569,11 @@ function getSTEPS(g){
   }
   return [
     {key:tiendaKey, icon:'🏬', label:tiendaLabel, sub:(g)=>`${tiendaSub} · ${g.fecha} ${g.hora||''}`},
+    {key:'mizoom', icon:'🧾', label:'Ingresado a través del portal miZOOM', sub:(g)=>{const e=zoomIngreso(g);return `Guía ZOOM creada en la tienda de origen${e?' · '+fmtF(e.f):''}`;}},
     {key:'En tránsito', icon:'✈️', label:'Volando Lima → Venezuela', sub:(g)=>`Lima → ${g.dC}`},
     {key:'En aduana',   icon:'📋', label:'En aduanas Venezuela', sub:(g)=>`Venezuela`},
     {key:'Liberado de aduana', icon:'✅', label:'Liberado de aduanas Venezuela', sub:(g)=>`Venezuela`},
-    {key:'En reparto',  icon:'🛵', label:'En reparto a través de ZOOM', sub:(g)=>`${g.dC}`},
+    {key:'En reparto',  icon:'🛵', label:'En reparto a través de ZOOM', sub:(g)=>`${g.dC}`+zoomResumenCliente(g)},
     {key:'Entregado',   icon:'✅', label:'Entregado', sub:(g)=>`${g.dC}`},
   ];
 }
@@ -610,13 +589,23 @@ function buildTimeline(g){
   let alcanzado=curIdx;
   historial.forEach(h=>{ const k=ORDER.indexOf(h.estado); if(k>alcanzado) alcanzado=k; });
   if(alcanzado<0) alcanzado=0;
-  const visibles=STEPS.filter(s=>ORDER.indexOf(s.key)<=alcanzado);
+  const ingresoZoom = zoomIngreso(g);
+  const visibles=STEPS.filter(s=> s.key==='mizoom' ? !!ingresoZoom : ORDER.indexOf(s.key)<=alcanzado);
 
   return visibles.map((s,i)=>{
     const si=ORDER.indexOf(s.key);
     let cls='pending', badge='', timeInfo='Pendiente';
+    if(s.key==='mizoom'){
+      // Es un registro (no un estado): siempre queda como completado
+      const act = curIdx<=0;   // si la guía aún está "Ingresado a tienda", este es el último paso alcanzado
+      return `<div class="tl-item ${act?'active':'done'}">
+        <div class="tl-dot">${s.icon}</div>
+        <div class="tl-info"><strong>${s.label}</strong><p>${s.sub(g)}</p>${act?'<span class="tl-badge tb-active">Estado actual</span>':'<span class="tl-badge tb-done">Completado</span>'}</div>
+      </div>`;
+    }
 
-    if(si<curIdx){cls='done';badge=`<span class="tl-badge tb-done">Completado</span>`;}
+    if(si===0 && ingresoZoom && curIdx<=0){cls='done';badge=`<span class="tl-badge tb-done">Completado</span>`;}
+    else if(si<curIdx){cls='done';badge=`<span class="tl-badge tb-done">Completado</span>`;}
     else if(si===curIdx){cls='active';badge=`<span class="tl-badge tb-active">Estado actual</span>`;timeInfo='Estado actual';}
 
     // Find matching historial entry
@@ -627,7 +616,7 @@ function buildTimeline(g){
     if((cls==='done'||cls==='active') && g.transportista && si===curIdx){
       transNote=`<div class="trans-note">🚛 Transportista: <strong>${g.transportista}</strong></div>`;
     }
-    if(hist&&hist.nota){
+    if(hist&&hist.nota&&!/^Actualizado automáticamente desde ZOOM/.test(hist.nota)){
       transNote+=`<div class="trans-note" style="margin-top:4px;background:#FEF3C7;color:#92400E;">📝 ${hist.nota}</div>`;
     }
 
@@ -662,107 +651,31 @@ window.onload=()=>{
   if(guia){document.getElementById('tInput').value=guia.toUpperCase();buscar();}
 };
 
-// ─── TRACKING ZOOM ───
-function obtenerGuiaZoom(g){
-  // Obtener número ZOOM de la guía (multicaja o caja única)
-  if(g.guiaZoom) return g.guiaZoom;
-  if(g.cajas && g.cajas.length > 0){
-    const conZoom = g.cajas.find(c=>c&&c.guiaZoom);
-    if(conZoom) return conZoom.guiaZoom;
-  }
+// ─── SEGUIMIENTO ZOOM (lo guarda el servidor en cada guía: campo zoomTrack) ───
+function fmtF(iso){ const p=String(iso||'').slice(0,10).split('-'); return p.length===3?`${parseInt(p[2])}/${parseInt(p[1])}/${p[0]}`:''; }
+function zoomCajas(g){ return (g.zoomTrack&&Array.isArray(g.zoomTrack.cajas))?g.zoomTrack.cajas:[]; }
+function zoomGrupo(nivel){
+  if(nivel>=5) return {ic:'✅',txt:'Entregado'};
+  if(nivel===4) return {ic:'🏢',txt:'En oficina destino'};
+  if(nivel>=2) return {ic:'🚚',txt:'En tránsito a través de ZOOM'};
   return null;
 }
-
-async function cargarTrackingZoom(guiaNum){
-  const statusEl = document.getElementById('zoomTrackStatus');
-  const listEl = document.getElementById('zoomTrackList');
-  statusEl.style.display='block';
-  statusEl.textContent='🔄 Consultando tracking ZOOM...';
-  listEl.innerHTML='';
-
-  let tracking = [];
-
-  // Intento 1: getZoomTrackWs
-  try{
-    const resp = await fetch('/.netlify/functions/zoom-proxy', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({endpoint:'trackingWs', codigo:guiaNum, tipo_busqueda:1, web:1})
-    });
-    const data = await resp.json();
-    const t = (data&&data.entidadRespuesta&&data.entidadRespuesta.tracking)||[];
-    if(t.length > 0){
-      tracking = t.map(e=>({
-        cod:(e.estatus&&e.estatus.codestatus)||0,
-        nom:(e.estatus&&e.estatus.nombre)||(e.estatus&&e.estatus.nombreweb)||'',
-        fecha:e.fechapro||'', hora:e.horareal||e.hora||'',
-        oficina:(e.oficina&&e.oficina.nombre)||''
-      }));
-    }
-  }catch(e){}
-
-  // Intento 2: getLastTracking
-  if(!tracking.length){
-    try{
-      const resp = await fetch('/.netlify/functions/zoom-proxy', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({endpoint:'trackingLast', codigo:guiaNum, tipo_busqueda:1, codigo_cliente:'407940'})
-      });
-      const data = await resp.json();
-      const t = Array.isArray(data) ? data : (Array.isArray(data.entidadRespuesta) ? data.entidadRespuesta : []);
-      if(t.length > 0){
-        tracking = t.map(e=>({
-          cod:e.codigo_estatus||0,
-          nom:e.descripcion_estatus||'',
-          fecha:e.fecha||e.fechapro||'', hora:e.hora||'',
-          oficina:''
-        }));
-      }
-    }catch(e){}
-  }
-
-  // Intento 3: getInfoTracking
-  if(!tracking.length){
-    try{
-      const resp = await fetch('/.netlify/functions/zoom-proxy', {
-        method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({endpoint:'tracking', tipo_busqueda:1, codigo:guiaNum, codigo_cliente:'407940'})
-      });
-      const data = await resp.json();
-      const t = Array.isArray(data) ? data : (Array.isArray(data.entidadRespuesta) ? data.entidadRespuesta : []);
-      if(t.length > 0){
-        tracking = t.map(e=>({
-          cod:e.codigo_estatus||0,
-          nom:e.descripcion_estatus||'',
-          fecha:e.fecha||e.fechapro||'', hora:e.hora||'',
-          oficina:''
-        }));
-      }
-    }catch(e){}
-  }
-
-  if(tracking.length > 0){
-    statusEl.style.display='none';
-    const colorEstatus = (cod)=>{
-      if([7,8,9,98,186].includes(cod)) return {bg:'#E8F5E9',color:'#2E7D32',ic:'✅'};
-      if([1,2,3].includes(cod))        return {bg:'#E3F2FD',color:'#1565C0',ic:'📦'};
-      if([12,102,534].includes(cod))   return {bg:'#FFF3E0',color:'#E65100',ic:'🚚'};
-      if([22,90,147].includes(cod))    return {bg:'#FFEBEE',color:'#C62828',ic:'⚠️'};
-      if([114,125].includes(cod))      return {bg:'#F3E5F5',color:'#6A1B9A',ic:'🏢'};
-      return {bg:'#F5F5F5',color:'#555',ic:'📋'};
-    };
-    listEl.innerHTML = tracking.map(e=>{
-      const c = colorEstatus(e.cod);
-      return `<div style="display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid #f0f0f0;">
-        <div style="font-size:20px;flex-shrink:0;">${c.ic}</div>
-        <div style="flex:1;">
-          <div style="font-weight:700;font-size:13px;color:${c.color};">${e.nom}</div>
-          <div style="font-size:11px;color:#888;margin-top:2px;">${e.fecha}${e.hora?' · '+e.hora:''}${e.oficina?' · '+e.oficina:''}</div>
-        </div>
-      </div>`;
-    }).join('');
-  } else {
-    statusEl.textContent='ℹ️ ZOOM aún no ha registrado movimientos para esta guía.';
-  }
+// Fecha del último evento que corresponde al nivel actual de la caja
+function zoomFechaNivel(c){ const ev=(c.eventos||[]).filter(e=>e.l===c.nivel||(c.nivel===3&&e.l===3)); const u=ev.length?ev[ev.length-1]:(c.eventos||[]).slice(-1)[0]; return u?fmtF(u.f):''; }
+// Resumen para el cliente: una línea por caja (si hay varias) o una sola línea
+function zoomResumenCliente(g){
+  if(g.pais==='CO') return '';
+  const cs=zoomCajas(g).filter(c=>zoomGrupo(c.nivel));
+  if(!cs.length) return '';
+  const total=parseInt(g.bul)||1;
+  return cs.map(c=>{ const gr=zoomGrupo(c.nivel); const f=zoomFechaNivel(c);
+    return `<div style="margin-top:3px;font-size:12px;color:var(--t2);">${gr.ic} ${total>1?`<strong>Caja ${c.n}:</strong> `:''}${gr.txt}${f?` · ${f}`:''}</div>`; }).join('');
+}
+// Primer evento "Ingresado a través del portal miZOOM" (guía ZOOM creada en la tienda de origen)
+function zoomIngreso(g){
+  if(g.pais==='CO') return null;
+  const ev=zoomCajas(g).map(c=>(c.eventos||[]).find(e=>e.l===1)).filter(Boolean).sort((a,b)=>a.f<b.f?-1:1);
+  return ev.length?ev[0]:null;
 }
 </script>
 </body>
