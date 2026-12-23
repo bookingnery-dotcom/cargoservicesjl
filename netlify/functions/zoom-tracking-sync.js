@@ -134,7 +134,16 @@ async function procesarGuia(doc){
     currentDocument:{ updateTime: doc.updateTime }                      // si alguien editó la guía mientras tanto, se reintenta en la próxima vuelta
   }];
   if(nuevoEstado){
-    const {fecha,hora} = fechaLima();
+    // La fecha del historial es la del evento de ZOOM (no la hora en que corrió esta función)
+    const nivelMin = nuevoEstado==='Entregado' ? 5 : 2;
+    const fechasEv = track.cajas.map(c=>{
+      const fs = (c.eventos||[]).filter(e=>e.l>=nivelMin).map(e=>e.f).sort();
+      return nuevoEstado==='Entregado' ? fs[fs.length-1] : fs[0];
+    }).filter(Boolean).sort();
+    const fIso = fechasEv.length ? fechasEv[fechasEv.length-1] : '';
+    const p = fIso.split('-');
+    const fecha = p.length===3 ? `${parseInt(p[2])}/${parseInt(p[1])}/${p[0]}` : fechaLima().fecha;
+    const hora = p.length===3 ? '' : fechaLima().hora;
     writes[0].updateTransforms = [{ fieldPath:'historial', appendMissingElements:{ values:[ enc({estado:nuevoEstado, transportista:'ZOOM', nota:'Actualizado automáticamente desde ZOOM', fecha, hora}) ] } }];
   }
   const r = await fetch(`${FS}:commit?key=${API_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes})});
@@ -151,6 +160,26 @@ async function leerGuias(col){
   const r = await fetch(`${FS}:runQuery?key=${API_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:sq})});
   if(!r.ok) throw new Error('Firestore: '+(await r.text()).slice(0,200));
   return (await r.json()).filter(x=>x.document).map(x=>x.document);
+}
+
+// Guías ya entregadas que todavía no tienen historial ZOOM guardado (se rellenan de a poco; una vez guardado no se vuelven a consultar)
+async function leerEntregadasSinHistorial(max){
+  const sq = { from:[{collectionId:'guias'}],
+    select:{fields:['estado','guiaZoom','cajas','bul','pais','eliminada','archivado','zoomTrack','col'].map(p=>({fieldPath:p}))},
+    where:{fieldFilter:{field:{fieldPath:'estado'},op:'EQUAL',value:{stringValue:'Entregado'}}} };
+  const r = await fetch(`${FS}:runQuery?key=${API_KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:sq})});
+  if(!r.ok) return [];
+  const docs = (await r.json()).filter(x=>x.document).map(x=>x.document);
+  const out = [];
+  for(const d of docs){
+    const f = d.fields||{};
+    if(f.zoomTrack || (f.eliminada&&f.eliminada.booleanValue) || (f.archivado&&f.archivado.booleanValue)) continue;
+    const g = {}; for(const k in f) g[k]=dec(f[k]);
+    if(g.pais==='CO' || !cajasZoom(g).cajas.length) continue;
+    out.push(d);
+    if(out.length>=max) break;
+  }
+  return out;
 }
 
 let ultimaCorrida = 0;
@@ -170,6 +199,7 @@ exports.handler = async (event) => {
   const resumen = {revisadas:0, guardadas:0, sinCambios:0, omitidas:0, errores:[]};
   try{
     const docs = await leerGuias(col);
+    if(!col){ try{ docs.push(...await leerEntregadasSinHistorial(25)); }catch(e){ console.log('entregadas:',e.message); } }
     for(let i=0;i<docs.length && Date.now()<limite;i+=6){
       const lote = docs.slice(i,i+6);
       const rs = await Promise.all(lote.map(d=>procesarGuia(d).catch(e=>({col:'?',error:e.message}))));
